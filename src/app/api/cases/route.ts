@@ -7,7 +7,10 @@ export async function GET() {
   await connection(); // read the environment at request time, not build time
   return Response.json({
     live: hasKey(),
-    packs: PACKS.map((p) => ({ id: p.id, name: p.name, portal: p.portal, replyWindowDays: p.replyWindowDays, unit: p.workingDays ? "working days" : "days" })),
+    packs: PACKS.map((p) => ({ id: p.id, name: p.name, portal: p.portal, replyWindowDays: p.replyWindowDays, unit: p.workingDays ? "working days" : "days",
+      // The page shows the text and source behind every rule a reply cites.
+      rules: p.rules.map((r) => ({ id: r.id, topic: r.topic, text: r.text, basis: r.basis, source: r.source })),
+    })),
     // Deadlines are worked out on the server so every pack counts in its own unit.
     deadlines: Object.fromEntries(PACKS.flatMap((p) => p.cases.map((c) => [c.id, daysLeft(p, c.noticeDate)]))),
     cases: PACKS.flatMap((p) => p.cases),

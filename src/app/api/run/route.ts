@@ -1,4 +1,5 @@
 import { run } from "@/core/agent";
+import { clientKey, limiter } from "@/core/limit";
 import { runRequestSchema } from "@/core/schema";
 import type { Ev } from "@/core/types";
 import { getPack } from "@/packs";
@@ -8,7 +9,11 @@ import { replayBrain } from "@/providers/replay-brain";
 
 export const maxDuration = 300;
 
-const bad = (status: number, error: string) => Response.json({ error }, { status });
+// The live model costs quota, so it gets a tighter limit than saved runs.
+const liveLimit = limiter(12, 10 * 60_000);
+const replayLimit = limiter(120, 10 * 60_000);
+
+const bad = (status: number, error: string, headers?: HeadersInit) => Response.json({ error }, { status, headers });
 
 export async function POST(request: Request) {
   let json: unknown;
@@ -27,6 +32,8 @@ export async function POST(request: Request) {
   const live = hasKey() && !req.forceReplay;
   const script = pack.scripts[req.caseFile.id];
   if (!live && !script) return bad(503, "This case needs the live model, and no API key is configured on the server.");
+  const quota = (live ? liveLimit : replayLimit).take(clientKey(request));
+  if (!quota.ok) return bad(429, `Too many runs from this address. Try again in ${quota.retryAfter} seconds.`, { "retry-after": String(quota.retryAfter) });
   const brain = live ? liveBrain : replayBrain(script);
 
   const enc = new TextEncoder();

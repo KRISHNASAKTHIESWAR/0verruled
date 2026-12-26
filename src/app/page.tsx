@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Cited, RuleCard, citedIds, type RuleInfo } from "@/ui/Cited";
 import { Portal } from "@/ui/Portal";
 import type { CaseFile, Draft, Ev, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
 
@@ -23,7 +24,7 @@ const TOOL_LABEL: Record<string, string> = {
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
   const [hasLive, setHasLive] = useState(false);
-  const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number; unit: string }[]>([]);
+  const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number; unit: string; rules: RuleInfo[] }[]>([]);
   const [deadlines, setDeadlines] = useState<Record<string, number>>({});
   const [c, setC] = useState<CaseFile | null>(null);
   const [objections, setObjections] = useState<Objection[]>([]);
@@ -169,6 +170,7 @@ export default function Home() {
   const windowDays = pack?.replyWindowDays ?? 30;
   const portal = pack?.portal ?? "the portal";
   const unit = pack?.unit ?? "days";
+  const rules = pack?.rules ?? [];
   const left = c ? (deadlines[c.id] ?? 0) : 0;
 
   if (!c) return <main className="p-10 text-stone-500">Loading…</main>;
@@ -280,7 +282,7 @@ export default function Home() {
               </div>
               <div className="space-y-5">
                 {objections.map((o) => (
-                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
+                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} rules={rules} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
                 ))}
               </div>
             </>
@@ -295,7 +297,7 @@ export default function Home() {
             </div>
           )}
 
-          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} />}
+          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} rules={rules} />}
           {allDone && !running && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
         </section>
       </div>
@@ -313,6 +315,7 @@ function Card(p: {
   items: Item[];
   status: Status;
   c: CaseFile;
+  rules: RuleInfo[];
   running: boolean;
   canObject: boolean;
   onAnswer: (o: Objection, q: string, a: string, h?: Hint) => void;
@@ -356,7 +359,7 @@ function Card(p: {
             if (it.k === "step")
               return (
                 <div key={i} className="max-w-[85%] text-sm">
-                  <p className="text-stone-700">{it.thought}</p>
+                  <p className="text-stone-700"><Cited text={it.thought} rules={p.rules} /></p>
                   <ul className="mt-1.5 space-y-1">
                     {it.actions.map((a, j) => (
                       <li key={j}>
@@ -390,10 +393,10 @@ function Card(p: {
             if (it.k === "draft")
               return (
                 <div key={i} className="max-w-[85%]">
-                  <p className="mb-1 text-sm text-stone-700">{it.thought}</p>
+                  <p className="mb-1 text-sm text-stone-700"><Cited text={it.thought} rules={p.rules} /></p>
                   <div className="rounded-lg border border-stone-900 p-3 text-sm">
                     <p className="text-xs font-semibold uppercase text-stone-500">Reply, round {it.round}</p>
-                    <p className="mt-1">{it.draft.reply}</p>
+                    <p className="mt-1"><Cited text={it.draft.reply} rules={p.rules} /></p>
                     {it.draft.attach.length > 0 && <p className="mt-2 text-xs text-stone-500">Attached: {it.draft.attach.map((id) => p.c.documents.find((d) => d.id === id)?.title || id).join(", ")}</p>}
                   </div>
                 </div>
@@ -404,7 +407,7 @@ function Card(p: {
                 <p className="text-xs font-bold uppercase tracking-wide">
                   {it.by === "human" ? "You, as the officer" : it.by === "rules" ? "Rule check" : "Officer agent"} · {ok ? "Accepted" : "Objection"}
                 </p>
-                <p className="mt-1">{it.verdict.reason}</p>
+                <p className="mt-1"><Cited text={it.verdict.reason} rules={p.rules} /></p>
               </div>
             );
           })}
@@ -449,7 +452,7 @@ function Card(p: {
   );
 }
 
-function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; unit: string; portal: string }) {
+function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; unit: string; portal: string; rules: RuleInfo[] }) {
   const [copied, setCopied] = useState(false);
   const text = p.objections
     .map((o, i) => {
@@ -458,6 +461,9 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
       return `Query ${i + 1}: ${o.quote}\nResponse: ${r.draft.reply}${docs ? `\nUpload: ${docs}` : ""}`;
     })
     .join("\n\n");
+  const relied = citedIds(p.resolved.map((r) => r.draft.reply))
+    .map((id) => p.rules.find((r) => r.id === id))
+    .filter((r): r is RuleInfo => !!r);
   return (
     <div className="relative mt-10 overflow-hidden rounded-xl border-2 border-stone-900 bg-white p-6">
       <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
@@ -478,6 +484,16 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
         </div>
       )}
       <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-stone-300 p-4 font-sans text-sm leading-relaxed">{text}</pre>
+      {relied.length > 0 && (
+        <details className="mt-4 rounded-lg border border-stone-300 p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            {relied.length} {relied.length === 1 ? "rule" : "rules"} this reply relies on, with sources
+          </summary>
+          {relied.map((r) => (
+            <RuleCard key={r.id} rule={r} />
+          ))}
+        </details>
+      )}
       <button
         onClick={() => {
           navigator.clipboard.writeText(text);
