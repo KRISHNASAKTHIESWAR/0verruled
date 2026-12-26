@@ -37,6 +37,7 @@ export default function Home() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [hindi, setHindi] = useState(false);
+  const [escalations, setEscalations] = useState<Record<string, string>>({});
   const st = useRef({ objections, resolved, answers });
   st.current = { objections, resolved, answers };
 
@@ -88,6 +89,7 @@ export default function Home() {
         break;
       case "escalated":
         setStatus((s) => ({ ...s, [e.objectionId]: "escalated" }));
+        setEscalations((x) => ({ ...x, [e.objectionId]: e.reason }));
         break;
       case "error":
         setError(e.text);
@@ -133,6 +135,7 @@ export default function Home() {
     setAnswers([]);
     setMode(null);
     setError("");
+    setEscalations({});
   };
 
   const start = (forceReplay = false) => {
@@ -166,6 +169,8 @@ export default function Home() {
   }, [resolved]);
 
   const allDone = objections.length > 0 && objections.every((o) => status[o.id] === "resolved");
+  const handedOver = objections.filter((o) => status[o.id] === "escalated");
+  const settled = objections.length > 0 && objections.every((o) => status[o.id] === "resolved" || status[o.id] === "escalated");
   const pack = packs.find((x) => x.id === c?.packId);
   const windowDays = pack?.replyWindowDays ?? 30;
   const portal = pack?.portal ?? "the portal";
@@ -282,7 +287,7 @@ export default function Home() {
               </div>
               <div className="space-y-5">
                 {objections.map((o) => (
-                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} rules={rules} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
+                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} rules={rules} escalation={escalations[o.id]} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
                 ))}
               </div>
             </>
@@ -294,6 +299,17 @@ export default function Home() {
               <button onClick={() => start(true)} className="ml-3 underline">
                 Play the saved run instead
               </button>
+            </div>
+          )}
+
+          {settled && !running && handedOver.length > 0 && (
+            <div className="mt-10 rounded-xl border-2 border-stone-900 bg-white p-6">
+              <h2 className="text-2xl font-bold">
+                {resolved.length} of {objections.length} answered. {handedOver.length === 1 ? "One needs" : `${handedOver.length} need`} a person.
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-stone-700">
+                The agent will not file a partial reply. {c.owner} still has {left} {unit}: take {handedOver.map((o) => `“${o.title}”`).join(" and ")} to the officer&apos;s helpdesk or a licensing consultant, with the answers above ready for the rest. Once the missing paper exists, add it and run again.
+              </p>
             </div>
           )}
 
@@ -316,6 +332,7 @@ function Card(p: {
   status: Status;
   c: CaseFile;
   rules: RuleInfo[];
+  escalation?: string;
   running: boolean;
   canObject: boolean;
   onAnswer: (o: Objection, q: string, a: string, h?: Hint) => void;
@@ -411,6 +428,14 @@ function Card(p: {
               </div>
             );
           })}
+
+          {status === "escalated" && (
+            <div className="rounded-lg border-2 border-red-700 bg-white p-3 text-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-red-800">Handed to a person</p>
+              <p className="mt-1">{p.escalation || "The agent could not get a reply past the officer agent."}</p>
+              <p className="mt-1 text-stone-600">The agent stopped here instead of inventing a document or a rule.</p>
+            </div>
+          )}
 
           {q && (
             <form

@@ -1,4 +1,5 @@
 import type { Pack } from "@/core/types";
+import { boutiqueCase, boutiqueScript } from "./cases/boutique";
 import { repairShopCase, repairShopScript } from "./cases/repair-shop";
 import { RULES } from "./rules";
 
@@ -12,6 +13,6 @@ export const gstPack: Pack = {
   lockedFields: ["PAN", "State", "Mobile number", "E-mail address"], // rule G5
   rules: RULES,
   tools: [],
-  cases: [repairShopCase],
-  scripts: { [repairShopCase.id]: repairShopScript },
+  cases: [repairShopCase, boutiqueCase],
+  scripts: { [repairShopCase.id]: repairShopScript, [boutiqueCase.id]: boutiqueScript },
 };

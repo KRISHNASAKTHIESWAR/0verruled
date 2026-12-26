@@ -1,4 +1,5 @@
 import type { Pack } from "@/core/types";
+import { kiranaCase, kiranaScript } from "./cases/kirana";
 import { pickleCase, pickleScript } from "./cases/pickle";
 import { RULES, tierFor } from "./rules";
 
@@ -22,6 +23,6 @@ export const fssaiPack: Pack = {
       },
     },
   ],
-  cases: [pickleCase],
-  scripts: { [pickleCase.id]: pickleScript },
+  cases: [pickleCase, kiranaCase],
+  scripts: { [pickleCase.id]: pickleScript, [kiranaCase.id]: kiranaScript },
 };
