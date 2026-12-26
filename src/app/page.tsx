@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cited, RuleCard, citedIds, type RuleInfo } from "@/ui/Cited";
+import { Intake } from "@/ui/Intake";
 import { Portal } from "@/ui/Portal";
+import { isOwnCase } from "@/core/intake";
+import { daysLeft } from "@/core/pack";
 import type { CaseFile, Draft, Ev, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
 
 type Item =
@@ -38,6 +41,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [hindi, setHindi] = useState(false);
   const [escalations, setEscalations] = useState<Record<string, string>>({});
+  const [own, setOwn] = useState(false);
   const st = useRef({ objections, resolved, answers });
   st.current = { objections, resolved, answers };
 
@@ -127,6 +131,7 @@ export default function Home() {
   );
 
   const pick = (x: CaseFile) => {
+    setOwn(false);
     setC(x);
     setObjections([]);
     setThreads({});
@@ -176,7 +181,7 @@ export default function Home() {
   const portal = pack?.portal ?? "the portal";
   const unit = pack?.unit ?? "days";
   const rules = pack?.rules ?? [];
-  const left = c ? (deadlines[c.id] ?? 0) : 0;
+  const left = c ? (deadlines[c.id] ?? daysLeft({ replyWindowDays: windowDays, workingDays: unit === "working days" }, c.noticeDate)) : 0;
 
   if (!c) return <main className="p-10 text-stone-500">Loading…</main>;
 
@@ -206,18 +211,21 @@ export default function Home() {
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[340px_1fr]">
         {/* Case file */}
-        <aside className="space-y-5">
+        <aside className={`space-y-5 ${own ? "[&>section]:hidden" : ""}`}>
           {cases.length > 1 && (
             <div className="flex flex-wrap gap-2">
               {cases.map((x) => (
-                <button key={x.id} onClick={() => pick(x)} disabled={running} className={`rounded-md border px-3 py-1.5 text-sm ${x.id === c.id ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:bg-stone-200"}`}>
+                <button key={x.id} onClick={() => pick(x)} disabled={running} className={`rounded-md border px-3 py-1.5 text-sm ${x.id === c.id && !own ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:bg-stone-200"}`}>
                   {x.title}
                 </button>
               ))}
+              <button onClick={() => setOwn(true)} disabled={running} className={`rounded-md border px-3 py-1.5 text-sm ${own ? "border-red-700 bg-red-700 text-white" : "border-red-700 text-red-700 hover:bg-red-50"}`}>
+                Use my own notice
+              </button>
             </div>
           )}
           <section className="rounded-lg border border-stone-300 bg-white p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Sample case · fictional{pack ? ` · ${pack.name}` : ""}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{isOwnCase(c) ? "Your notice" : "Sample case · fictional"}{pack ? ` · ${pack.name}` : ""}</p>
             <h2 className="mt-1 text-lg font-bold">{c.title}</h2>
             <p className="text-sm text-stone-600">{c.blurb}</p>
             <div className={`mt-3 rounded-md px-3 py-2 text-sm font-medium ${left <= windowDays / 4 ? "bg-red-50 text-red-800" : "bg-stone-100 text-stone-800"}`}>
@@ -267,7 +275,9 @@ export default function Home() {
 
         {/* Duel */}
         <section>
-          {objections.length === 0 ? (
+          {own ? (
+            <Intake live={hasLive} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
+          ) : objections.length === 0 ? (
             <div className="rounded-xl border-2 border-dashed border-stone-300 p-12 text-center">
               <p className="text-lg text-stone-700">
                 {c.owner} has {left} {unit} to answer the officer, and the notice is hard to follow.
@@ -298,14 +308,16 @@ export default function Home() {
 
           {error && (
             <div className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-              <b>The live model failed:</b> {error}
-              <button onClick={() => start(true)} className="ml-3 underline">
-                Play the saved run instead
-              </button>
+              <b>{hasLive ? "The live model failed:" : "This could not run:"}</b> {error}
+              {!isOwnCase(c) && (
+                <button onClick={() => start(true)} className="ml-3 underline">
+                  Play the saved run instead
+                </button>
+              )}
             </div>
           )}
 
-          {settled && !running && handedOver.length > 0 && (
+          {settled && !running && !own && handedOver.length > 0 && (
             <div className="mt-10 rounded-xl border-2 border-stone-900 bg-white p-6">
               <h2 className="text-2xl font-bold">
                 {resolved.length} of {objections.length} answered. {handedOver.length === 1 ? "One needs" : `${handedOver.length} need`} a person.
@@ -316,8 +328,8 @@ export default function Home() {
             </div>
           )}
 
-          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} rules={rules} />}
-          {allDone && !running && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
+          {allDone && !own && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} rules={rules} />}
+          {allDone && !running && !own && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
         </section>
       </div>
 
