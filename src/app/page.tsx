@@ -27,6 +27,13 @@ const TOOL_LABEL: Record<string, string> = {
   can_correct: "Checked if the field may be corrected",
 };
 
+const STEPS = [
+  ["Reads the notice", "Splits it into separate objections and explains each one in plain English and Hindi."],
+  ["Investigates", "Reads your papers, looks up the rule, and drafts any letter someone else has to sign."],
+  ["Argues it out", "A second agent plays the officer and tries to reject every reply before you send it."],
+  ["Files it with you", "Fills in the practice portal, reads it back, and leaves Submit to you."],
+] as const;
+
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
   const [hasLive, setHasLive] = useState(false);
@@ -295,7 +302,7 @@ export default function Home() {
           {own ? (
             <Intake live={hasLive} sim={hasSim} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
           ) : objections.length === 0 ? (
-            <div className="rounded-xl border-2 border-dashed border-stone-300 p-12 text-center">
+            <div className="rounded-xl border-2 border-dashed border-stone-300 p-6 text-center sm:p-12">
               <p className="text-lg text-stone-700">
                 {c.owner} has {left} {unit} to answer the officer, and the notice is hard to follow.
               </p>
@@ -308,6 +315,15 @@ export default function Home() {
                   Run with the simulated agent instead
                 </button>
               )}
+              <ol className="mt-10 grid gap-3 border-t border-stone-300 pt-8 text-left sm:grid-cols-2 xl:grid-cols-4">
+                {STEPS.map(([title, text], i) => (
+                  <li key={title} className="rounded-lg bg-white p-4 shadow-sm">
+                    <p className="font-serif text-2xl font-black text-red-700">{i + 1}</p>
+                    <p className="mt-1 font-bold">{title}</p>
+                    <p className="mt-1 text-sm text-stone-600">{text}</p>
+                  </li>
+                ))}
+              </ol>
             </div>
           ) : (
             <>
