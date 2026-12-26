@@ -33,7 +33,7 @@ async function readPhoto(file: File, kind: Kind): Promise<string> {
 const box = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500";
 const label = "text-xs font-semibold uppercase tracking-wider text-stone-500";
 
-export function Intake(p: { live: boolean; packs: PackInfo[]; onStart: (c: CaseFile) => void; onCancel: () => void }) {
+export function Intake(p: { live: boolean; sim?: boolean; packs: PackInfo[]; onStart: (c: CaseFile) => void; onCancel: () => void }) {
   const [form, setForm] = useState<IntakeForm>({
     packId: p.packs[0]?.id || "",
     owner: "",
@@ -101,9 +101,14 @@ export function Intake(p: { live: boolean; packs: PackInfo[]; onStart: (c: CaseF
         </button>
       </div>
 
-      {!p.live && <p className="mt-4 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">This needs the live model, which is not connected on this server. The sample cases still work.</p>}
+      {!p.live && !p.sim && <p className="mt-4 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">This needs the live model, which is not connected on this server. The sample cases still work.</p>}
+      {!p.live && p.sim && (
+        <p className="mt-4 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950">
+          No model is connected on this server, so the <b>simulated agent</b> will answer: a rule-based stand-in that recognises a fixed list of objection kinds and hands the rest to a person. Paste the text; reading a photo still needs the live model.
+        </p>
+      )}
 
-      <fieldset disabled={!p.live} className="mt-5 space-y-5">
+      <fieldset disabled={!p.live && !p.sim} className="mt-5 space-y-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <p className={label}>Kind of notice</p>

@@ -24,11 +24,13 @@ const TOOL_LABEL: Record<string, string> = {
   check_match: "Compared with document",
   check_tier: "Checked licence category",
   draft_letter: "Drafted a letter to be signed",
+  can_correct: "Checked if the field may be corrected",
 };
 
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
   const [hasLive, setHasLive] = useState(false);
+  const [hasSim, setHasSim] = useState(false);
   const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number; unit: string; rules: RuleInfo[] }[]>([]);
   const [deadlines, setDeadlines] = useState<Record<string, number>>({});
   const [c, setC] = useState<CaseFile | null>(null);
@@ -37,7 +39,7 @@ export default function Home() {
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [resolved, setResolved] = useState<Resolved[]>([]);
   const [answers, setAnswers] = useState<QA[]>([]);
-  const [mode, setMode] = useState<"live" | "replay" | null>(null);
+  const [mode, setMode] = useState<"live" | "replay" | "sim" | null>(null);
   const [running, setRunning] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -53,6 +55,7 @@ export default function Home() {
       .then((j) => {
         setCases(j.cases);
         setHasLive(j.live);
+        setHasSim(!!j.sim);
         setPacks(j.packs);
         setDeadlines(j.deadlines);
         setC(j.cases[0]);
@@ -96,6 +99,7 @@ export default function Home() {
       case "escalated":
         setStatus((s) => ({ ...s, [e.objectionId]: "escalated" }));
         setEscalations((x) => ({ ...x, [e.objectionId]: e.reason }));
+        setResolved((r) => r.filter((x) => x.objectionId !== e.objectionId)); // a reopened reply that was lost no longer counts
         break;
       case "error":
         setError(e.text);
@@ -145,12 +149,15 @@ export default function Home() {
     setEscalations({});
   };
 
-  const start = (forceReplay = false) => {
+  const start = (forceReplay = false, useSim = false) => {
     if (!c) return;
     const fresh = cases.find((x) => x.id === c.id) || c;
     pick(fresh);
-    post({ caseFile: fresh, forceReplay });
+    post({ caseFile: fresh, forceReplay, useSim });
   };
+
+  // Objections handed to a person are run again on every later pass, so their old thread is cleared first.
+  const again = (t: Record<string, Item[]>) => Object.fromEntries(Object.entries(t).map(([id, items]) => [id, status[id] === "escalated" ? [] : items]));
 
   const answer = (o: Objection, question: string, text: string, hint?: Hint) => {
     if (!c) return;
@@ -161,16 +168,17 @@ export default function Home() {
     // The drafted letter stays with the question, so it is still there after the owner answers.
     setThreads((t) => {
       const asked = (t[o.id] || []).find((i) => i.k === "question" && i.question === question);
-      return { ...t, [o.id]: [asked || { k: "question", question }, { k: "answer", answer: text }] };
+      return { ...again(t), [o.id]: [asked || { k: "question", question }, { k: "answer", answer: text }] };
     });
     setStatus((s) => ({ ...s, [o.id]: "working" }));
-    post({ caseFile: next, objections: st.current.objections, answers: qa, resolved: st.current.resolved, forceReplay: mode === "replay" });
+    post({ caseFile: next, objections: st.current.objections, answers: qa, resolved: st.current.resolved, forceReplay: mode === "replay", useSim: mode === "sim" });
   };
 
   const object = (o: Objection, text: string) => {
     if (!c) return;
+    setThreads(again);
     setStatus((s) => ({ ...s, [o.id]: "working" }));
-    post({ caseFile: c, objections: st.current.objections, answers: st.current.answers, resolved: st.current.resolved, humanObjection: { objectionId: o.id, text } });
+    post({ caseFile: c, objections: st.current.objections, answers: st.current.answers, resolved: st.current.resolved, humanObjection: { objectionId: o.id, text }, useSim: mode === "sim" });
   };
 
   const corrected = useMemo(() => {
@@ -208,8 +216,11 @@ export default function Home() {
             {hindi ? "English" : "हिन्दी"}
           </button>
           {mode && (
-            <span className={`rounded-full px-3 py-1 font-medium ${mode === "live" ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"}`}>
-              {mode === "live" ? "Live model" : "Saved demo run"}
+            <span
+              title={mode === "sim" ? "A rule-based stand-in, not a language model. It recognises a fixed list of objection kinds and hands the rest to a person." : undefined}
+              className={`rounded-full px-3 py-1 font-medium ${mode === "live" ? "bg-emerald-100 text-emerald-900" : mode === "sim" ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-900"}`}
+            >
+              {mode === "live" ? "Live model" : mode === "sim" ? "Simulated agent · no model" : "Saved demo run"}
             </span>
           )}
         </div>
@@ -282,7 +293,7 @@ export default function Home() {
         {/* Duel */}
         <section>
           {own ? (
-            <Intake live={hasLive} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
+            <Intake live={hasLive} sim={hasSim} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
           ) : objections.length === 0 ? (
             <div className="rounded-xl border-2 border-dashed border-stone-300 p-12 text-center">
               <p className="text-lg text-stone-700">
@@ -292,6 +303,11 @@ export default function Home() {
                 {running ? note || "Starting…" : "Answer the officer"}
               </button>
               {!hasLive && <p className="mt-3 text-sm text-stone-500">No API key is set on this server, so this plays a saved run through the real agent loop and tools.</p>}
+              {hasSim && !isOwnCase(c) && (
+                <button onClick={() => start(false, true)} disabled={running} className="mt-2 text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
+                  Run with the simulated agent instead
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -300,13 +316,18 @@ export default function Home() {
                   <b className="text-stone-900">{resolved.length}</b> of {objections.length} objections answered
                   {running && note && <span className="ml-3 animate-pulse text-stone-500">{note}…</span>}
                 </p>
-                <button onClick={() => start()} disabled={running} className="text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
+                <button onClick={() => start(false, mode === "sim")} disabled={running} className="text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
                   Start over
                 </button>
               </div>
+              {mode === "sim" && (
+                <p className="mb-4 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950">
+                  <b>Simulated agent.</b> No model is connected, so a rule-based stand-in is answering. It recognises a fixed list of objection kinds by their wording, uses the same tools and checks, and hands anything else to a person. The officer here is a fixed checklist, not an AI.
+                </p>
+              )}
               <div className="space-y-5">
                 {objections.map((o) => (
-                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} rules={rules} escalation={escalations[o.id]} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
+                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} rules={rules} escalation={escalations[o.id]} running={running} canObject={mode === "live" || mode === "sim"} sim={mode === "sim"} onAnswer={answer} onObject={object} />
                 ))}
               </div>
             </>
@@ -334,7 +355,7 @@ export default function Home() {
             </div>
           )}
 
-          {allDone && !own && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} rules={rules} />}
+          {allDone && !own && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} rules={rules} sim={mode === "sim"} />}
           {allDone && !running && !own && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
         </section>
       </div>
@@ -356,6 +377,7 @@ function Card(p: {
   escalation?: string;
   running: boolean;
   canObject: boolean;
+  sim?: boolean;
   onAnswer: (o: Objection, q: string, a: string, h?: Hint) => void;
   onObject: (o: Objection, t: string) => void;
 }) {
@@ -444,7 +466,7 @@ function Card(p: {
             return (
               <div key={i} className={`ml-auto max-w-[85%] rounded-lg p-3 text-sm ${ok ? "bg-emerald-50 text-emerald-950" : "bg-red-700 text-white"}`}>
                 <p className="text-xs font-bold uppercase tracking-wide">
-                  {it.by === "human" ? "You, as the officer" : it.by === "rules" ? "Rule check" : "Officer agent"} · {ok ? "Accepted" : "Objection"}
+                  {it.by === "human" ? "You, as the officer" : it.by === "rules" ? "Rule check" : p.sim ? "Officer checklist · simulated" : "Officer agent"} · {ok ? "Accepted" : "Objection"}
                 </p>
                 <p className="mt-1"><Cited text={it.verdict.reason} rules={p.rules} /></p>
               </div>
@@ -500,7 +522,7 @@ function Card(p: {
   );
 }
 
-function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; unit: string; portal: string; rules: RuleInfo[] }) {
+function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; unit: string; portal: string; rules: RuleInfo[]; sim: boolean }) {
   const [copied, setCopied] = useState(false);
   const text = p.objections
     .map((o, i) => {
@@ -517,7 +539,7 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
       <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
       <h2 className="pr-56 text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
       <p className="mt-1 max-w-xl pr-56 text-sm text-stone-600">
-        Every objection survived the officer agent. {p.c.owner} reviews this and submits it personally, with {p.left} {p.unit} to spare.
+        {p.sim ? "Every objection passed the simulated officer checklist." : "Every objection survived the officer agent."} {p.c.owner} reviews this and submits it personally, with {p.left} {p.unit} to spare.
       </p>
       {Object.keys(p.corrected).length > 0 && (
         <div className="mt-4 rounded-lg bg-stone-100 p-3 text-sm">

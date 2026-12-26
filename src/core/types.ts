@@ -50,10 +50,11 @@ export type RunRequest = {
   resolved?: Resolved[];
   humanObjection?: { objectionId: string; text: string };
   forceReplay?: boolean;
+  useSim?: boolean; // run the rule-based simulated agent even when a saved run or a model is available
 };
 
 export type Ev =
-  | { type: "mode"; mode: "live" | "replay"; note?: string }
+  | { type: "mode"; mode: "live" | "replay" | "sim"; note?: string }
   | { type: "status"; text: string }
   | { type: "objections"; items: Objection[] }
   | { type: "step"; objectionId: string; thought: string; actions: ToolResult[] }
@@ -102,6 +103,36 @@ export type Script = {
   plays: Record<string, { turns: AgentTurn[]; verdicts: Verdict[] }>;
 };
 
+// ---- Patterns: what the simulated agent (no model) can recognise. Data, so a pack can add more.
+
+export type Need = {
+  label: string; // how the paper is named to the owner and the officer
+  words: string[]; // a document counts if its title (or opening words) contains one of these
+  notApplicant?: boolean; // the paper must belong to someone other than the applicant
+};
+
+export type Pattern = {
+  id: string;
+  match: string[][]; // every group must have at least one phrase present in the objection
+  title: string;
+  plain: string;
+  plainHi: string;
+  ruleTopic?: string; // what to look up in the rules pack
+  cite?: string; // the rule a reply should cite, used only if the lookup returns it
+  strategy: "correct-field" | "needs-document" | "decline-demand" | "category";
+  fields?: string[]; // correct-field, category: the application field concerned (first one that exists)
+  value?: "address" | "name" | RegExp; // correct-field: how to read the right value out of a document
+  infer?: { when: RegExp; value: string }[]; // correct-field: or decide the value from what a document says
+  trust?: string[]; // title words of the documents trusted for that value
+  alsoCheck?: string; // correct-field: a pack tool whose result is added to the reply
+  tierTool?: string; // category: the pack tool that works out the right category
+  appliedField?: string; // category: the field holding the category applied for
+  needs?: Need[]; // needs-document: every paper the officer must see
+  support?: string[]; // title words of papers attached alongside
+  set?: { field: string; to: string }; // needs-document: a field to correct once the papers are in
+  decline?: string; // decline-demand: the sentence that answers the demand
+};
+
 export type Pack = {
   id: string;
   name: string; // "Food licence (FSSAI)"
@@ -110,6 +141,7 @@ export type Pack = {
   replyWindowDays: number;
   workingDays?: boolean; // count the window in working days (Mon-Fri; public holidays are not modelled)
   lockedFields?: string[]; // application fields a reply is not allowed to correct
+  patterns?: Pattern[]; // objection kinds the simulated agent recognises, most specific first
   rules: Rule[];
   tools: ToolDef[]; // pack-specific checks, added to the shared ones
   letters?: LetterTemplate[]; // letters the agent may draft for a third person to sign

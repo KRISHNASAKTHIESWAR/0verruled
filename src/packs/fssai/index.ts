@@ -2,6 +2,7 @@ import type { Pack } from "@/core/types";
 import { kiranaCase, kiranaScript } from "./cases/kirana";
 import { pickleCase, pickleScript } from "./cases/pickle";
 import { LETTERS } from "./letters";
+import { PATTERNS } from "./patterns";
 import { RULES, tierFor } from "./rules";
 
 const digits = (s: string | undefined) => Number((s || "0").replace(/[^0-9.]/g, ""));
@@ -12,6 +13,7 @@ export const fssaiPack: Pack = {
   officer: "FSSAI Designated Officer",
   portal: "FoSCoS",
   replyWindowDays: 30, // rule R4
+  patterns: PATTERNS,
   rules: RULES,
   tools: [
     {
