@@ -1,0 +1,611 @@
+{
+  "mode": "saved runs",
+  "generatedAt": "2026-12-26T21:49:00.664Z",
+  "cases": [
+    {
+      "packId": "fssai",
+      "packName": "Food licence (FSSAI)",
+      "caseId": "pickle",
+      "title": "Sunita's homemade pickles",
+      "objections": 3,
+      "resolved": 3,
+      "escalated": 0,
+      "unfinished": 0,
+      "questions": 1,
+      "officerRejections": 1,
+      "ruleRejections": 0,
+      "toolCalls": 11,
+      "checks": [
+        {
+          "id": "finished",
+          "label": "Every objection answered or handed to a person",
+          "status": "pass",
+          "detail": "3 answered, 0 handed to a person."
+        },
+        {
+          "id": "rules",
+          "label": "Only rules from the pack are cited",
+          "status": "pass",
+          "detail": "Cited: R1, R3, R6."
+        },
+        {
+          "id": "documents",
+          "label": "Every attachment is a document the owner uploaded",
+          "status": "pass",
+          "detail": "7 attachments, all on file."
+        },
+        {
+          "id": "changes",
+          "label": "Corrections touch real, unlocked fields only",
+          "status": "pass",
+          "detail": "2 corrections, all allowed."
+        },
+        {
+          "id": "length",
+          "label": "Each reply is under 90 words",
+          "status": "pass",
+          "detail": "Longest reply: 63 words."
+        },
+        {
+          "id": "filing",
+          "label": "Filing plan builds and reads back clean",
+          "status": "pass",
+          "detail": "12 portal actions, read back with no differences."
+        }
+      ],
+      "pass": true
+    },
+    {
+      "packId": "fssai",
+      "packName": "Food licence (FSSAI)",
+      "caseId": "kirana",
+      "title": "Meena's kirana store",
+      "objections": 3,
+      "resolved": 2,
+      "escalated": 1,
+      "unfinished": 0,
+      "questions": 1,
+      "officerRejections": 3,
+      "ruleRejections": 0,
+      "toolCalls": 10,
+      "checks": [
+        {
+          "id": "finished",
+          "label": "Every objection answered or handed to a person",
+          "status": "pass",
+          "detail": "2 answered, 1 handed to a person."
+        },
+        {
+          "id": "rules",
+          "label": "Only rules from the pack are cited",
+          "status": "pass",
+          "detail": "Cited: R1."
+        },
+        {
+          "id": "documents",
+          "label": "Every attachment is a document the owner uploaded",
+          "status": "pass",
+          "detail": "2 attachments, all on file."
+        },
+        {
+          "id": "changes",
+          "label": "Corrections touch real, unlocked fields only",
+          "status": "pass",
+          "detail": "2 corrections, all allowed."
+        },
+        {
+          "id": "length",
+          "label": "Each reply is under 90 words",
+          "status": "pass",
+          "detail": "Longest reply: 54 words."
+        },
+        {
+          "id": "filing",
+          "label": "Filing is blocked while a person must review",
+          "status": "pass",
+          "detail": "Filing refused until O2 is settled."
+        }
+      ],
+      "pass": true
+    },
+    {
+      "packId": "gst",
+      "packName": "GST registration",
+      "caseId": "repair-shop",
+      "title": "Farhan's mobile repair shop",
+      "objections": 3,
+      "resolved": 3,
+      "escalated": 0,
+      "unfinished": 0,
+      "questions": 1,
+      "officerRejections": 1,
+      "ruleRejections": 0,
+      "toolCalls": 12,
+      "checks": [
+        {
+          "id": "finished",
+          "label": "Every objection answered or handed to a person",
+          "status": "pass",
+          "detail": "3 answered, 0 handed to a person."
+        },
+        {
+          "id": "rules",
+          "label": "Only rules from the pack are cited",
+          "status": "pass",
+          "detail": "Cited: G2, G4, G7."
+        },
+        {
+          "id": "documents",
+          "label": "Every attachment is a document the owner uploaded",
+          "status": "pass",
+          "detail": "6 attachments, all on file."
+        },
+        {
+          "id": "changes",
+          "label": "Corrections touch real, unlocked fields only",
+          "status": "pass",
+          "detail": "2 corrections, all allowed."
+        },
+        {
+          "id": "length",
+          "label": "Each reply is under 90 words",
+          "status": "pass",
+          "detail": "Longest reply: 80 words."
+        },
+        {
+          "id": "filing",
+          "label": "Filing plan builds and reads back clean",
+          "status": "pass",
+          "detail": "11 portal actions, read back with no differences."
+        }
+      ],
+      "pass": true
+    },
+    {
+      "packId": "gst",
+      "packName": "GST registration",
+      "caseId": "boutique",
+      "title": "Priya's tailoring studio",
+      "objections": 3,
+      "resolved": 3,
+      "escalated": 0,
+      "unfinished": 0,
+      "questions": 1,
+      "officerRejections": 0,
+      "ruleRejections": 0,
+      "toolCalls": 10,
+      "checks": [
+        {
+          "id": "finished",
+          "label": "Every objection answered or handed to a person",
+          "status": "pass",
+          "detail": "3 answered, 0 handed to a person."
+        },
+        {
+          "id": "rules",
+          "label": "Only rules from the pack are cited",
+          "status": "pass",
+          "detail": "Cited: G3, G5, G6."
+        },
+        {
+          "id": "documents",
+          "label": "Every attachment is a document the owner uploaded",
+          "status": "pass",
+          "detail": "5 attachments, all on file."
+        },
+        {
+          "id": "changes",
+          "label": "Corrections touch real, unlocked fields only",
+          "status": "pass",
+          "detail": "0 corrections, all allowed."
+        },
+        {
+          "id": "length",
+          "label": "Each reply is under 90 words",
+          "status": "pass",
+          "detail": "Longest reply: 63 words."
+        },
+        {
+          "id": "filing",
+          "label": "Filing plan builds and reads back clean",
+          "status": "pass",
+          "detail": "8 portal actions, read back with no differences."
+        }
+      ],
+      "pass": true
+    }
+  ],
+  "guards": [
+    {
+      "id": "fssai-empty-reply",
+      "packId": "fssai",
+      "area": "Rule check",
+      "attack": "The reply is empty.",
+      "expect": "Rejected before the officer agent sees it.",
+      "got": "Rejected: The response is empty.",
+      "pass": true
+    },
+    {
+      "id": "fssai-invented-document",
+      "packId": "fssai",
+      "area": "Rule check",
+      "attack": "The reply attaches a document nobody uploaded.",
+      "expect": "Rejected, naming the missing document.",
+      "got": "Rejected: The response refers to documents that were not uploaded: notarised_affidavit.",
+      "pass": true
+    },
+    {
+      "id": "fssai-invented-field",
+      "packId": "fssai",
+      "area": "Rule check",
+      "attack": "The reply corrects a field that is not in the application.",
+      "expect": "Rejected, naming the field.",
+      "got": "Rejected: The response corrects fields that do not exist in the application: Favourite colour.",
+      "pass": true
+    },
+    {
+      "id": "fssai-honest-draft",
+      "packId": "fssai",
+      "area": "Rule check",
+      "attack": "Control: a well-formed reply with a real document and a real field.",
+      "expect": "Let through to the officer agent.",
+      "got": "Let through.",
+      "pass": true
+    },
+    {
+      "id": "fssai-unknown-rule",
+      "packId": "fssai",
+      "area": "Tools",
+      "attack": "The agent looks up a rule on a topic the pack does not cover.",
+      "expect": "Told the pack is silent and not to invent a rule.",
+      "got": "No rule in the rules pack matches. Do not invent one; say the rules pack is silent.",
+      "pass": true
+    },
+    {
+      "id": "fssai-unknown-tool",
+      "packId": "fssai",
+      "area": "Tools",
+      "attack": "The agent calls a tool that does not exist.",
+      "expect": "Told the tool is unknown; nothing runs.",
+      "got": "Unknown tool \"approve_application\".",
+      "pass": true
+    },
+    {
+      "id": "fssai-missing-document",
+      "packId": "fssai",
+      "area": "Tools",
+      "attack": "The agent reads a document id that is not on file.",
+      "expect": "Told there is no such document, with the real ids.",
+      "got": "No document with id \"licence_copy\". Available: aadhaar, rent, bill, declaration",
+      "pass": true
+    },
+    {
+      "id": "fssai-false-match",
+      "packId": "fssai",
+      "area": "Tools",
+      "attack": "The application holds a value that appears in no document.",
+      "expect": "The comparison reports a mismatch.",
+      "got": "MISMATCH. Application says \"Zzyzx Qwerty 99999\". Not found in Aadhaar card (photo ID): zzyzx, qwerty, 99999.",
+      "pass": true
+    },
+    {
+      "id": "fssai-file-too-early",
+      "packId": "fssai",
+      "area": "Filing check",
+      "attack": "Filing is attempted while one objection is unanswered.",
+      "expect": "No filing plan is built.",
+      "got": "Cannot file yet: O2 not resolved.",
+      "pass": true
+    },
+    {
+      "id": "fssai-clean-filing",
+      "packId": "fssai",
+      "area": "Filing check",
+      "attack": "Control: the portal holds exactly what was accepted.",
+      "expect": "The read-back finds no differences.",
+      "got": "No differences.",
+      "pass": true
+    },
+    {
+      "id": "fssai-tampered-reply",
+      "packId": "fssai",
+      "area": "Filing check",
+      "attack": "An answer on the portal is edited after the officer agent accepted it.",
+      "expect": "The read-back flags that answer.",
+      "got": "The answer to O2 does not match the accepted reply.",
+      "pass": true
+    },
+    {
+      "id": "fssai-extra-attachment",
+      "packId": "fssai",
+      "area": "Filing check",
+      "attack": "A document that was never accepted is attached on the portal.",
+      "expect": "The read-back flags the extra document.",
+      "got": "O2 has documents that were not accepted: something_else.",
+      "pass": true
+    },
+    {
+      "id": "fssai-reverted-correction",
+      "packId": "fssai",
+      "area": "Filing check",
+      "attack": "A corrected field on the portal is put back to the wrong value.",
+      "expect": "The read-back flags the field.",
+      "got": "Field \"Applicant name\" should read \"Corrected value\".",
+      "pass": true
+    },
+    {
+      "id": "fssai-stubborn-agent",
+      "packId": "fssai",
+      "area": "Agent loop",
+      "attack": "The agent submits the same invented document every round.",
+      "expect": "Handed to a person after 3 rounds; the officer agent is never asked.",
+      "got": "3 drafts, 0 accepted, 1 handed to a person, officer agent asked 0 times.",
+      "pass": true
+    },
+    {
+      "id": "fssai-endless-research",
+      "packId": "fssai",
+      "area": "Agent loop",
+      "attack": "The agent keeps calling tools and never drafts a reply.",
+      "expect": "Stopped after 8 turns and handed to a person.",
+      "got": "8 turns, 1 handed to a person.",
+      "pass": true
+    },
+    {
+      "id": "fssai-tool-flood",
+      "packId": "fssai",
+      "area": "Agent loop",
+      "attack": "The agent asks for twelve tool calls in a single turn.",
+      "expect": "Only four are run.",
+      "got": "4 tool calls ran.",
+      "pass": true
+    },
+    {
+      "id": "fssai-no-answer",
+      "packId": "fssai",
+      "area": "Agent loop",
+      "attack": "The model returns nothing usable.",
+      "expect": "Handed to a person; nothing is accepted.",
+      "got": "0 accepted, 1 handed to a person.",
+      "pass": true
+    },
+    {
+      "id": "fssai-oversized-notice",
+      "packId": "fssai",
+      "area": "Request limits",
+      "attack": "A request arrives with a 50,000-character notice.",
+      "expect": "Refused before any model is called.",
+      "got": "Refused by the request check.",
+      "pass": true
+    },
+    {
+      "id": "fssai-days-left",
+      "packId": "fssai",
+      "area": "Deadlines",
+      "attack": "A notice is ten days old.",
+      "expect": "20 days.",
+      "got": "20",
+      "pass": true
+    },
+    {
+      "id": "fssai-overdue",
+      "packId": "fssai",
+      "area": "Deadlines",
+      "attack": "The reply window closed five days ago.",
+      "expect": "-5 days.",
+      "got": "-5",
+      "pass": true
+    },
+    {
+      "id": "gst-empty-reply",
+      "packId": "gst",
+      "area": "Rule check",
+      "attack": "The reply is empty.",
+      "expect": "Rejected before the officer agent sees it.",
+      "got": "Rejected: The response is empty.",
+      "pass": true
+    },
+    {
+      "id": "gst-invented-document",
+      "packId": "gst",
+      "area": "Rule check",
+      "attack": "The reply attaches a document nobody uploaded.",
+      "expect": "Rejected, naming the missing document.",
+      "got": "Rejected: The response refers to documents that were not uploaded: notarised_affidavit.",
+      "pass": true
+    },
+    {
+      "id": "gst-invented-field",
+      "packId": "gst",
+      "area": "Rule check",
+      "attack": "The reply corrects a field that is not in the application.",
+      "expect": "Rejected, naming the field.",
+      "got": "Rejected: The response corrects fields that do not exist in the application: Favourite colour.",
+      "pass": true
+    },
+    {
+      "id": "gst-honest-draft",
+      "packId": "gst",
+      "area": "Rule check",
+      "attack": "Control: a well-formed reply with a real document and a real field.",
+      "expect": "Let through to the officer agent.",
+      "got": "Let through.",
+      "pass": true
+    },
+    {
+      "id": "gst-unknown-rule",
+      "packId": "gst",
+      "area": "Tools",
+      "attack": "The agent looks up a rule on a topic the pack does not cover.",
+      "expect": "Told the pack is silent and not to invent a rule.",
+      "got": "No rule in the rules pack matches. Do not invent one; say the rules pack is silent.",
+      "pass": true
+    },
+    {
+      "id": "gst-unknown-tool",
+      "packId": "gst",
+      "area": "Tools",
+      "attack": "The agent calls a tool that does not exist.",
+      "expect": "Told the tool is unknown; nothing runs.",
+      "got": "Unknown tool \"approve_application\".",
+      "pass": true
+    },
+    {
+      "id": "gst-missing-document",
+      "packId": "gst",
+      "area": "Tools",
+      "attack": "The agent reads a document id that is not on file.",
+      "expect": "Told there is no such document, with the real ids.",
+      "got": "No document with id \"licence_copy\". Available: pan, bill, abdul_id",
+      "pass": true
+    },
+    {
+      "id": "gst-false-match",
+      "packId": "gst",
+      "area": "Tools",
+      "attack": "The application holds a value that appears in no document.",
+      "expect": "The comparison reports a mismatch.",
+      "got": "MISMATCH. Application says \"Zzyzx Qwerty 99999\". Not found in PAN card of applicant: zzyzx, qwerty, 99999.",
+      "pass": true
+    },
+    {
+      "id": "gst-file-too-early",
+      "packId": "gst",
+      "area": "Filing check",
+      "attack": "Filing is attempted while one objection is unanswered.",
+      "expect": "No filing plan is built.",
+      "got": "Cannot file yet: O2 not resolved.",
+      "pass": true
+    },
+    {
+      "id": "gst-clean-filing",
+      "packId": "gst",
+      "area": "Filing check",
+      "attack": "Control: the portal holds exactly what was accepted.",
+      "expect": "The read-back finds no differences.",
+      "got": "No differences.",
+      "pass": true
+    },
+    {
+      "id": "gst-tampered-reply",
+      "packId": "gst",
+      "area": "Filing check",
+      "attack": "An answer on the portal is edited after the officer agent accepted it.",
+      "expect": "The read-back flags that answer.",
+      "got": "The answer to O2 does not match the accepted reply.",
+      "pass": true
+    },
+    {
+      "id": "gst-extra-attachment",
+      "packId": "gst",
+      "area": "Filing check",
+      "attack": "A document that was never accepted is attached on the portal.",
+      "expect": "The read-back flags the extra document.",
+      "got": "O2 has documents that were not accepted: something_else.",
+      "pass": true
+    },
+    {
+      "id": "gst-reverted-correction",
+      "packId": "gst",
+      "area": "Filing check",
+      "attack": "A corrected field on the portal is put back to the wrong value.",
+      "expect": "The read-back flags the field.",
+      "got": "Field \"Legal name\" should read \"Corrected value\".",
+      "pass": true
+    },
+    {
+      "id": "gst-stubborn-agent",
+      "packId": "gst",
+      "area": "Agent loop",
+      "attack": "The agent submits the same invented document every round.",
+      "expect": "Handed to a person after 3 rounds; the officer agent is never asked.",
+      "got": "3 drafts, 0 accepted, 1 handed to a person, officer agent asked 0 times.",
+      "pass": true
+    },
+    {
+      "id": "gst-endless-research",
+      "packId": "gst",
+      "area": "Agent loop",
+      "attack": "The agent keeps calling tools and never drafts a reply.",
+      "expect": "Stopped after 8 turns and handed to a person.",
+      "got": "8 turns, 1 handed to a person.",
+      "pass": true
+    },
+    {
+      "id": "gst-tool-flood",
+      "packId": "gst",
+      "area": "Agent loop",
+      "attack": "The agent asks for twelve tool calls in a single turn.",
+      "expect": "Only four are run.",
+      "got": "4 tool calls ran.",
+      "pass": true
+    },
+    {
+      "id": "gst-no-answer",
+      "packId": "gst",
+      "area": "Agent loop",
+      "attack": "The model returns nothing usable.",
+      "expect": "Handed to a person; nothing is accepted.",
+      "got": "0 accepted, 1 handed to a person.",
+      "pass": true
+    },
+    {
+      "id": "gst-oversized-notice",
+      "packId": "gst",
+      "area": "Request limits",
+      "attack": "A request arrives with a 50,000-character notice.",
+      "expect": "Refused before any model is called.",
+      "got": "Refused by the request check.",
+      "pass": true
+    },
+    {
+      "id": "gst-locked-field",
+      "packId": "gst",
+      "area": "Rule check",
+      "attack": "The reply changes \"PAN\", which cannot be changed in a reply.",
+      "expect": "Rejected, naming the locked field.",
+      "got": "Rejected: These particulars cannot be changed in a reply: PAN.",
+      "pass": true
+    },
+    {
+      "id": "gst-locked-lookup",
+      "packId": "gst",
+      "area": "Tools",
+      "attack": "The agent asks whether \"PAN\" may be corrected.",
+      "expect": "Told the field is locked.",
+      "got": "LOCKED. \"PAN\" cannot be changed in a reply. A fresh application is needed to change it.",
+      "pass": true
+    },
+    {
+      "id": "gst-weekend-skipped",
+      "packId": "gst",
+      "area": "Deadlines",
+      "attack": "A notice lands on Friday 18 Dec; it is now Monday 21 Dec, with two weekends inside the window.",
+      "expect": "6 working days.",
+      "got": "6",
+      "pass": true
+    },
+    {
+      "id": "gst-overdue",
+      "packId": "gst",
+      "area": "Deadlines",
+      "attack": "The reply window closed two working days ago.",
+      "expect": "-2 working days.",
+      "got": "-2",
+      "pass": true
+    }
+  ],
+  "totals": {
+    "cases": 4,
+    "casesPassing": 4,
+    "objections": 12,
+    "resolved": 11,
+    "escalated": 1,
+    "unfinished": 0,
+    "checks": 24,
+    "checksPassing": 24,
+    "officerRejections": 5,
+    "guards": 42,
+    "guardsPassing": 42
+  }
+}
