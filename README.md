@@ -1,10 +1,96 @@
-# 0verruled
+# Overruled
 
-Your application came back with objections. An agent answers every one, and an officer agent tries to reject each answer first.
+**Your application came back with objections. An agent answers every one, and a second agent, playing the officer, tries to reject each answer before you send it.**
 
-Hackathon prototype. A full README with setup, architecture and limits is coming; see `docs/` as it grows.
+Built for the Cosmicraft Labs AI Agent Hackathon, December 2026.
+
+| | |
+|---|---|
+| Live app | _add the deployed link here_ |
+| Demo video (under 3 minutes) | _add the video link here_ |
+
+![An objection being argued: the agent's reply, the officer agent's rejection, the fixed reply](docs/duel.png)
+
+## The problem
+
+When a small business applies for a food licence or a GST registration in India, the application often comes back with a notice: a short list of objections written in official language, and a deadline. A food licence query must be answered within 30 days. A GST registration notice must be answered within seven working days. If the reply is late or does not satisfy the officer, the application is rejected and the applicant starts again.
+
+The people who receive these notices run pickle businesses, grocery shops and repair stalls. Many pay a consultant to write three paragraphs, or guess and get rejected.
+
+## What Overruled does
+
+1. **Reads the notice** and splits it into separate objections, each explained in plain English and Hindi.
+2. **Investigates each objection with tools**: it reads the uploaded documents, looks up the rule, compares the form with the papers, and checks which fields may be corrected.
+3. **Asks the owner** when a paper is missing, instead of assuming it exists.
+4. **Drafts a reply** that cites only rules from its rules pack. Each citation opens to the rule's wording and source.
+5. **Faces the officer agent.** A second agent, instructed to find any reason to reject, reviews the draft. A rejected draft goes back to the first agent, for up to three rounds.
+6. **Hands over to a person** when it cannot win honestly. It does not invent a document or a rule to get through.
+7. **Files the reply on a practice portal**, on screen, then reads the portal back and compares it with what was accepted. The Submit button belongs to the owner. The agent never presses it.
+
+![The agent's filing on the practice portal](docs/portal.png)
+
+## What is in the box
+
+- **Two kinds of notice:** food licence queries (FSSAI, answered in FoSCoS) and GST registration notices (FORM GST REG-03).
+- **Four sample cases**, all fictional. One ends with an objection handed to a person because the owner does not have the paper the officer wants.
+- **Bring your own notice:** paste the text or upload a photo, list your form fields and documents, and run the agent on it. This needs the live model.
+- **Scorecard** at `/scorecard`: every case run end to end with exact checks, plus a suite of deliberate attacks on the guard rails.
+- **Hindi** explanations of every objection.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  UI[Page and practice portal] -->|case file| API[/api/run/]
+  API --> Loop[Agent loop<br/>src/core]
+  Loop --> Brain{Brain}
+  Brain -->|key set| Live[Live model<br/>Gemini]
+  Brain -->|no key| Saved[Saved run]
+  Loop --> Tools[Tools<br/>read, look up, compare, check]
+  Loop --> RuleCheck[Rule check<br/>plain code]
+  Loop --> Officer[Officer agent]
+  Tools --> Pack[(Rules pack<br/>src/packs)]
+  RuleCheck --> Pack
+  Loop -->|events, one per line| UI
+```
+
+| Folder | What lives there |
+|---|---|
+| `src/core` | The agent loop, types, request validation, filing plan and read-back check, run limit. No framework code and nothing about any one kind of notice. |
+| `src/packs/<id>` | One folder per kind of notice: its rules with sources, its extra tools, its sample cases and their saved runs. |
+| `src/providers` | The model connection, and the two "brains" the loop can use: the live model or a saved run. |
+| `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
+| `src/app`, `src/ui` | The page, the API routes and the components. |
+| `tests` | 128 tests. |
+
+**Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
+
+### The guard rails
+
+The model is never trusted on its own. These are plain code, and they run whichever brain is in use:
+
+- **Tools return facts, not opinions.** The document text, the rule or "no rule found, do not invent one", a word-by-word comparison, whether a field is locked.
+- **A rule check runs before the officer agent sees a draft.** It rejects an empty reply, an attachment nobody uploaded, a change to a field that does not exist, and a change to a locked field such as the PAN on a GST application.
+- **Limits:** eight turns and four tool calls per turn for each objection, and three rounds with the officer, then a person takes over.
+- **The filing is read back** from the portal and compared with the accepted replies. Any difference disables Submit.
+- **Requests are validated and size-capped,** and runs are limited per address.
+
+## Scorecard
+
+Run `pnpm eval`, or open `/scorecard`. Latest result, on saved runs:
+
+| Measure | Result |
+|---|---|
+| Cases passing every check | 4 of 4 |
+| Objections answered | 11 of 12, with 1 handed to a person by design |
+| Checks passing | 24 of 24 |
+| Guard rails holding | 42 of 42 |
+
+Read these numbers for what they are. They show that the loop, the tools, the rule check and the filing check behave as designed. **They are not a measurement of the live model.** The 42 guard results are about 23 distinct attacks, most of them run once against each pack. With an API key set, `pnpm eval` runs the same cases on the live model instead.
 
 ## Run it
+
+Needs Node 22 or newer and pnpm. The scorecard script uses Node's built-in TypeScript support and was run on Node 26.
 
 ```bash
 pnpm install
@@ -12,10 +98,37 @@ cp .env.example .env.local   # optional: add a Gemini API key for the live model
 pnpm dev
 ```
 
-Without a key the app plays a saved run through the real agent loop.
-
-## Check it
+Without a key, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge. With `GEMINI_API_KEY` set, the same loop is driven by the live model, you can bring your own notice, and you can type your own objection as the officer.
 
 ```bash
 pnpm check   # lint, type-check and tests
+pnpm eval    # regenerate the scorecard
+pnpm build
 ```
+
+Every pull request runs lint, type-check, tests and a build in GitHub Actions.
+
+## Honest limits
+
+- **The officer is an AI agent, not a government officer.** Passing it does not mean a real officer will accept the reply. It is a rehearsal that catches weak replies early.
+- **The portal is a practice copy.** Nothing is sent to FoSCoS, the GST portal or any government system.
+- **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
+- **The live model path has had no end-to-end run yet.** That covers live replies, reading a photo of a notice, and a run on a custom notice. The code around them is tested with the model stubbed.
+- **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
+- **GST deadlines count Monday to Friday.** Public holidays are not modelled.
+- **The Hindi text has not been reviewed by a native speaker.**
+- **This is not legal advice.**
+
+## Sources for the rules
+
+- Food Safety and Standards (Licensing and Registration of Food Businesses) Regulations, 2011; the FoSCoS guidance document, Kind of Business eligibility table and licensing FAQs published by FSSAI.
+- Central Goods and Services Tax Rules, 2017, rule 9.
+- CBIC Instruction No. 03/2025-GST, 17 April 2025, on processing registration applications.
+
+## Credit
+
+The idea of an agent that answers a rejected application's corrections comes from **CrossBeam**, which won first place at Anthropic's "Built with Opus 4.6" hackathon by doing this for California building permits. Overruled applies it to Indian licence and tax notices and adds the officer agent that argues back, the practice-portal filing with a read-back check, and the scorecard.
+
+## Licence
+
+MIT. See `LICENSE`.
