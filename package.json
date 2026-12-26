@@ -9,6 +9,7 @@
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "eval": "node --env-file-if-exists=.env.local --import ./scripts/alias.mjs scripts/eval.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {

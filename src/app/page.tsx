@@ -190,6 +190,9 @@ export default function Home() {
           <p className="mt-1 text-stone-600">Your application came back with objections. The agent answers every one, and an officer agent tries to reject each answer first.</p>
         </div>
         <div className="flex items-center gap-3 text-sm">
+          <a href="/scorecard" className="text-stone-600 underline hover:text-stone-900">
+            Scorecard
+          </a>
           <button onClick={() => setHindi((h) => !h)} className="rounded-full border border-stone-400 px-3 py-1 hover:bg-stone-200">
             {hindi ? "English" : "हिन्दी"}
           </button>
