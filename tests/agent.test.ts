@@ -79,16 +79,16 @@ describe("rule check: what the model cannot talk its way past", () => {
   const c = pickle();
   const ok = "The address is corrected to match the attached rent agreement.";
   it("accepts a well-formed draft", () => {
-    expect(ruleCheck(c, { reply: ok, attach: ["rent"], changes: [{ field: "Premises address", to: "x" }] })).toBeNull();
+    expect(ruleCheck(fssaiPack, c, { reply: ok, attach: ["rent"], changes: [{ field: "Premises address", to: "x" }] })).toBeNull();
   });
   it("rejects a document that was never uploaded", () => {
-    expect(ruleCheck(c, { reply: ok, attach: ["noc"], changes: [] })?.reason).toMatch(/not uploaded: noc/);
+    expect(ruleCheck(fssaiPack, c, { reply: ok, attach: ["noc"], changes: [] })?.reason).toMatch(/not uploaded: noc/);
   });
   it("rejects a correction to a field that does not exist", () => {
-    expect(ruleCheck(c, { reply: ok, attach: [], changes: [{ field: "Shoe size", to: "9" }] })?.verdict).toBe("reject");
+    expect(ruleCheck(fssaiPack, c, { reply: ok, attach: [], changes: [{ field: "Shoe size", to: "9" }] })?.verdict).toBe("reject");
   });
   it("rejects an empty reply", () => {
-    expect(ruleCheck(c, { reply: " ", attach: [], changes: [] })?.verdict).toBe("reject");
+    expect(ruleCheck(fssaiPack, c, { reply: " ", attach: [], changes: [] })?.verdict).toBe("reject");
   });
 });
 

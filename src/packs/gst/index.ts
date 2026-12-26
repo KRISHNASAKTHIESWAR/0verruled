@@ -1,0 +1,17 @@
+import type { Pack } from "@/core/types";
+import { repairShopCase, repairShopScript } from "./cases/repair-shop";
+import { RULES } from "./rules";
+
+export const gstPack: Pack = {
+  id: "gst",
+  name: "GST registration",
+  officer: "GST Proper Officer",
+  portal: "the GST portal",
+  replyWindowDays: 7, // rule G1
+  workingDays: true,
+  lockedFields: ["PAN", "State", "Mobile number", "E-mail address"], // rule G5
+  rules: RULES,
+  tools: [],
+  cases: [repairShopCase],
+  scripts: { [repairShopCase.id]: repairShopScript },
+};

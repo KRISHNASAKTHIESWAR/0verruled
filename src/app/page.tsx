@@ -23,7 +23,8 @@ const TOOL_LABEL: Record<string, string> = {
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
   const [hasLive, setHasLive] = useState(false);
-  const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number }[]>([]);
+  const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number; unit: string }[]>([]);
+  const [deadlines, setDeadlines] = useState<Record<string, number>>({});
   const [c, setC] = useState<CaseFile | null>(null);
   const [objections, setObjections] = useState<Objection[]>([]);
   const [threads, setThreads] = useState<Record<string, Item[]>>({});
@@ -45,6 +46,7 @@ export default function Home() {
         setCases(j.cases);
         setHasLive(j.live);
         setPacks(j.packs);
+        setDeadlines(j.deadlines);
         setC(j.cases[0]);
       });
   }, []);
@@ -166,7 +168,8 @@ export default function Home() {
   const pack = packs.find((x) => x.id === c?.packId);
   const windowDays = pack?.replyWindowDays ?? 30;
   const portal = pack?.portal ?? "the portal";
-  const left = c ? Math.ceil((new Date(c.noticeDate).getTime() + windowDays * 86400000 - Date.now()) / 86400000) : 0;
+  const unit = pack?.unit ?? "days";
+  const left = c ? (deadlines[c.id] ?? 0) : 0;
 
   if (!c) return <main className="p-10 text-stone-500">Loading…</main>;
 
@@ -207,8 +210,8 @@ export default function Home() {
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Sample case · fictional{pack ? ` · ${pack.name}` : ""}</p>
             <h2 className="mt-1 text-lg font-bold">{c.title}</h2>
             <p className="text-sm text-stone-600">{c.blurb}</p>
-            <div className={`mt-3 rounded-md px-3 py-2 text-sm font-medium ${left <= 7 ? "bg-red-50 text-red-800" : "bg-stone-100 text-stone-800"}`}>
-              {left > 0 ? `${left} days left to reply` : "Reply window has passed"} <span className="font-normal text-stone-500">of {windowDays}</span>
+            <div className={`mt-3 rounded-md px-3 py-2 text-sm font-medium ${left <= windowDays / 4 ? "bg-red-50 text-red-800" : "bg-stone-100 text-stone-800"}`}>
+              {left > 0 ? `${left} ${unit} left to reply` : "Reply window has passed"} <span className="font-normal text-stone-500">of {windowDays}</span>
             </div>
           </section>
 
@@ -257,7 +260,7 @@ export default function Home() {
           {objections.length === 0 ? (
             <div className="rounded-xl border-2 border-dashed border-stone-300 p-12 text-center">
               <p className="text-lg text-stone-700">
-                {c.owner} has {left} days to answer the officer. She doesn&apos;t know what the notice means.
+                {c.owner} has {left} {unit} to answer the officer, and the notice is hard to follow.
               </p>
               <button onClick={() => start()} disabled={running} className="mt-6 rounded-lg bg-red-700 px-8 py-3 text-lg font-bold text-white shadow hover:bg-red-800 disabled:opacity-50">
                 {running ? note || "Starting…" : "Answer the officer"}
@@ -292,7 +295,7 @@ export default function Home() {
             </div>
           )}
 
-          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} portal={portal} />}
+          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} unit={unit} portal={portal} />}
           {allDone && !running && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
         </section>
       </div>
@@ -360,8 +363,8 @@ function Card(p: {
                         <details className="rounded border border-stone-200 bg-stone-50 px-2 py-1">
                           <summary className="cursor-pointer text-stone-600">
                             <span className="font-medium text-stone-900">{TOOL_LABEL[a.tool] || a.tool}</span> {Object.values(a.args).join(" · ")}
-                            {a.result.startsWith("MISMATCH") && <b className="ml-2 text-red-700">mismatch</b>}
-                            {a.result.startsWith("MATCH") && <b className="ml-2 text-emerald-700">match</b>}
+                            {a.result.startsWith("MISMATCH") && <b className="ml-2 text-red-700">words missing</b>}
+                            {a.result.startsWith("MATCH") && <b className="ml-2 text-emerald-700">all words found</b>}
                           </summary>
                           <p className="mt-1 whitespace-pre-wrap text-stone-600">{a.result}</p>
                         </details>
@@ -446,7 +449,7 @@ function Card(p: {
   );
 }
 
-function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; portal: string }) {
+function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; unit: string; portal: string }) {
   const [copied, setCopied] = useState(false);
   const text = p.objections
     .map((o, i) => {
@@ -460,7 +463,7 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
       <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
       <h2 className="pr-56 text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
       <p className="mt-1 max-w-xl pr-56 text-sm text-stone-600">
-        Every objection survived the officer agent. {p.c.owner} reviews this and submits it herself, with {p.left} days to spare.
+        Every objection survived the officer agent. {p.c.owner} reviews this and submits it personally, with {p.left} {p.unit} to spare.
       </p>
       {Object.keys(p.corrected).length > 0 && (
         <div className="mt-4 rounded-lg bg-stone-100 p-3 text-sm">

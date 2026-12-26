@@ -7,7 +7,7 @@ export const MAX_ROUNDS = 3; // drafts the officer may reject before a person ta
 const MAX_TOOLS_PER_TURN = 4;
 
 /** Checks the model cannot talk its way past. Returns a rejection, or null if the draft is well-formed. */
-export function ruleCheck(c: CaseFile, d: Draft): Verdict | null {
+export function ruleCheck(pack: Pack, c: CaseFile, d: Draft): Verdict | null {
   if (!d.reply || d.reply.trim().length < 20) return { verdict: "reject", reason: "The response is empty." };
   const missing = d.attach.filter((id) => !c.documents.some((x) => x.id === id));
   if (missing.length)
@@ -18,6 +18,9 @@ export function ruleCheck(c: CaseFile, d: Draft): Verdict | null {
       verdict: "reject",
       reason: `The response corrects fields that do not exist in the application: ${unknown.map((u) => u.field).join(", ")}.`,
     };
+  const locked = d.changes.filter((ch) => (pack.lockedFields || []).includes(ch.field));
+  if (locked.length)
+    return { verdict: "reject", reason: `These particulars cannot be changed in a reply: ${locked.map((l) => l.field).join(", ")}.` };
   return null;
 }
 
@@ -53,7 +56,7 @@ async function solve(brain: Brain, pack: Pack, o: Objection, req: RunRequest, em
       round++;
       const draft: Draft = { reply: t.final.reply, attach: t.final.attach || [], changes: t.final.changes || [] };
       emit({ type: "draft", objectionId: o.id, round, thought: t.thought, draft });
-      const hard = ruleCheck(c, draft);
+      const hard = ruleCheck(pack, c, draft);
       const verdict = hard || (await brain.officerReview(pack, c, o, draft));
       emit({ type: "officer", objectionId: o.id, round, verdict, by: hard ? "rules" : "agent" });
       if (verdict.verdict === "accept") {
