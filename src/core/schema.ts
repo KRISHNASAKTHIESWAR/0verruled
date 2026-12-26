@@ -39,4 +39,5 @@ export const runRequestSchema = z.object({
   resolved: z.array(z.object({ objectionId: text(10), draft, rounds: z.number().int().min(0).max(10) })).max(10).optional(),
   humanObjection: z.object({ objectionId: text(10), text: text(600) }).optional(),
   forceReplay: z.boolean().optional(),
+  useSim: z.boolean().optional(),
 });

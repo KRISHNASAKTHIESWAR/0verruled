@@ -7,6 +7,8 @@ export async function GET() {
   await connection(); // read the environment at request time, not build time
   return Response.json({
     live: hasKey(),
+    // With no key, cases without a saved run are answered by the rule-based simulated agent.
+    sim: PACKS.some((p) => p.patterns?.length),
     packs: PACKS.map((p) => ({ id: p.id, name: p.name, portal: p.portal, replyWindowDays: p.replyWindowDays, unit: p.workingDays ? "working days" : "days",
       // The page shows the text and source behind every rule a reply cites.
       rules: p.rules.map((r) => ({ id: r.id, topic: r.topic, text: r.text, basis: r.basis, source: r.source })),

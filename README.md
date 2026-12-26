@@ -34,7 +34,7 @@ The people who receive these notices run pickle businesses, grocery shops and re
 
 - **Two kinds of notice:** food licence queries (FSSAI, answered in FoSCoS) and GST registration notices (FORM GST REG-03).
 - **Four sample cases**, all fictional. One ends with an objection handed to a person because the owner does not have the paper the officer wants.
-- **Bring your own notice:** paste the text or upload a photo, list your form fields and documents, and run the agent on it. This needs the live model.
+- **Bring your own notice:** paste the text or upload a photo, list your form fields and documents, and run the agent on it. With a key the live model answers; without one the simulated agent does, and reading a photo needs the key.
 - **Scorecard** at `/scorecard`: every case run end to end with exact checks, plus a suite of deliberate attacks on the guard rails.
 - **Hindi** explanations of every objection.
 
@@ -58,11 +58,11 @@ flowchart LR
 | Folder | What lives there |
 |---|---|
 | `src/core` | The agent loop, types, request validation, filing plan and read-back check, run limit. No framework code and nothing about any one kind of notice. |
-| `src/packs/<id>` | One folder per kind of notice: its rules with sources, its extra tools, its sample cases and their saved runs. |
-| `src/providers` | The model connection, and the two "brains" the loop can use: the live model or a saved run. |
+| `src/packs/<id>` | One folder per kind of notice: its rules with sources, its extra tools, its sample cases and their saved runs, and the objection patterns the simulated agent recognises. |
+| `src/providers` | The model connection, and the three "brains" the loop can use: the live model, a saved run, or the rule-based simulated agent. |
 | `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
 | `src/app`, `src/ui` | The page, the API routes and the components. |
-| `tests` | 144 tests. |
+| `tests` | 156 tests. |
 
 **Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
 
@@ -99,7 +99,10 @@ cp .env.example .env.local   # optional: add a Gemini API key for the live model
 pnpm dev
 ```
 
-Without a key, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge. With `GEMINI_API_KEY` set, the same loop is driven by the live model, you can bring your own notice, and you can type your own objection as the officer.
+Without a key, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge.
+
+Also without a key, a **simulated agent** answers anything that has no saved run: a notice you paste yourself, an objection you type as the officer, or a sample case when you choose "Run with the simulated agent instead". It is a rule-based stand-in, not a language model. It recognises a fixed list of objection kinds by their wording (`src/packs/<id>/patterns.ts`), follows one of four fixed strategies with the same tools and the same rule check, and hands everything else to a person. Its officer is a fixed checklist. The page marks these runs "Simulated agent · no model".
+ With `GEMINI_API_KEY` set, the same loop is driven by the live model, including for your own notice and for objections you type as the officer, and a photo of a notice can be read.
 
 ```bash
 pnpm check   # lint, type-check and tests
@@ -114,6 +117,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions.
 - **The officer is an AI agent, not a government officer.** Passing it does not mean a real officer will accept the reply. It is a rehearsal that catches weak replies early.
 - **The portal is a practice copy.** Nothing is sent to FoSCoS, the GST portal or any government system.
 - **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
+- **The simulated agent does not understand language.** It matches wording against a fixed list of objection kinds and reads values from documents written in a few fixed formats. A real notice phrased differently will often come back "not recognised" and be handed to a person. Its officer checklist is written from the same list, so it passing a reply shows little; it is there so the app can be used end to end without a model.
 - **The live model path has had no end-to-end run yet.** That covers live replies, reading a photo of a notice, and a run on a custom notice. The code around them is tested with the model stubbed.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.
