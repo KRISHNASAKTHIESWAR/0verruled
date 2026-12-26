@@ -1,0 +1,487 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CaseFile, Draft, Ev, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
+
+type Item =
+  | { k: "step"; thought: string; actions: ToolResult[] }
+  | { k: "question"; question: string }
+  | { k: "answer"; answer: string }
+  | { k: "draft"; round: number; thought: string; draft: Draft }
+  | { k: "officer"; round: number; verdict: Verdict; by: "agent" | "rules" | "human" };
+
+type Status = "queued" | "working" | "waiting" | "resolved" | "escalated";
+
+const TOOL_LABEL: Record<string, string> = {
+  read_document: "Read document",
+  lookup_rule: "Looked up rule",
+  check_match: "Compared with document",
+  check_tier: "Checked licence category",
+};
+
+export default function Home() {
+  const [cases, setCases] = useState<CaseFile[]>([]);
+  const [hasLive, setHasLive] = useState(false);
+  const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number }[]>([]);
+  const [c, setC] = useState<CaseFile | null>(null);
+  const [objections, setObjections] = useState<Objection[]>([]);
+  const [threads, setThreads] = useState<Record<string, Item[]>>({});
+  const [status, setStatus] = useState<Record<string, Status>>({});
+  const [resolved, setResolved] = useState<Resolved[]>([]);
+  const [answers, setAnswers] = useState<QA[]>([]);
+  const [mode, setMode] = useState<"live" | "replay" | null>(null);
+  const [running, setRunning] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [hindi, setHindi] = useState(false);
+  const st = useRef({ objections, resolved, answers });
+  st.current = { objections, resolved, answers };
+
+  useEffect(() => {
+    fetch("/api/cases")
+      .then((r) => r.json())
+      .then((j) => {
+        setCases(j.cases);
+        setHasLive(j.live);
+        setPacks(j.packs);
+        setC(j.cases[0]);
+      });
+  }, []);
+
+  const push = (id: string, it: Item) => setThreads((t) => ({ ...t, [id]: [...(t[id] || []), it] }));
+
+  const handle = useCallback((e: Ev) => {
+    switch (e.type) {
+      case "mode":
+        setMode(e.mode);
+        break;
+      case "status":
+        setNote(e.text);
+        break;
+      case "objections":
+        setObjections(e.items);
+        setStatus((s) => Object.fromEntries(e.items.map((o) => [o.id, s[o.id] || "queued"])));
+        break;
+      case "step":
+        setStatus((s) => ({ ...s, [e.objectionId]: "working" }));
+        push(e.objectionId, { k: "step", thought: e.thought, actions: e.actions });
+        break;
+      case "question":
+        setStatus((s) => ({ ...s, [e.objectionId]: "waiting" }));
+        push(e.objectionId, { k: "question", question: e.question });
+        break;
+      case "draft":
+        setStatus((s) => ({ ...s, [e.objectionId]: "working" }));
+        push(e.objectionId, { k: "draft", round: e.round, thought: e.thought, draft: e.draft });
+        break;
+      case "officer":
+        setStatus((s) => ({ ...s, [e.objectionId]: "working" }));
+        push(e.objectionId, { k: "officer", round: e.round, verdict: e.verdict, by: e.by });
+        break;
+      case "resolved":
+        setStatus((s) => ({ ...s, [e.objectionId]: "resolved" }));
+        setResolved((r) => [...r.filter((x) => x.objectionId !== e.objectionId), { objectionId: e.objectionId, draft: e.draft, rounds: e.rounds }]);
+        break;
+      case "escalated":
+        setStatus((s) => ({ ...s, [e.objectionId]: "escalated" }));
+        break;
+      case "error":
+        setError(e.text);
+        break;
+      case "done":
+        setNote("");
+        break;
+    }
+  }, []);
+
+  const post = useCallback(
+    async (body: RunRequest) => {
+      setRunning(true);
+      setError("");
+      try {
+        const res = await fetch("/api/run", { method: "POST", body: JSON.stringify(body) });
+        if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error || `The server answered ${res.status}.`);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const l of lines) if (l.trim()) handle(JSON.parse(l) as Ev);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      setRunning(false);
+    },
+    [handle],
+  );
+
+  const pick = (x: CaseFile) => {
+    setC(x);
+    setObjections([]);
+    setThreads({});
+    setStatus({});
+    setResolved([]);
+    setAnswers([]);
+    setMode(null);
+    setError("");
+  };
+
+  const start = (forceReplay = false) => {
+    if (!c) return;
+    const fresh = cases.find((x) => x.id === c.id) || c;
+    pick(fresh);
+    post({ caseFile: fresh, forceReplay });
+  };
+
+  const answer = (o: Objection, question: string, text: string, hint?: Hint) => {
+    if (!c) return;
+    const next: CaseFile = hint?.addDoc && !c.documents.some((d) => d.id === hint.addDoc!.id) ? { ...c, documents: [...c.documents, hint.addDoc] } : c;
+    setC(next);
+    const qa = [...st.current.answers, { objectionId: o.id, question, answer: text }];
+    setAnswers(qa);
+    setThreads((t) => ({ ...t, [o.id]: [{ k: "question", question }, { k: "answer", answer: text }] }));
+    setStatus((s) => ({ ...s, [o.id]: "working" }));
+    post({ caseFile: next, objections: st.current.objections, answers: qa, resolved: st.current.resolved, forceReplay: mode === "replay" });
+  };
+
+  const object = (o: Objection, text: string) => {
+    if (!c) return;
+    setStatus((s) => ({ ...s, [o.id]: "working" }));
+    post({ caseFile: c, objections: st.current.objections, answers: st.current.answers, resolved: st.current.resolved, humanObjection: { objectionId: o.id, text } });
+  };
+
+  const corrected = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const r of resolved) for (const ch of r.draft.changes) m[ch.field] = ch.to;
+    return m;
+  }, [resolved]);
+
+  const allDone = objections.length > 0 && objections.every((o) => status[o.id] === "resolved");
+  const pack = packs.find((x) => x.id === c?.packId);
+  const windowDays = pack?.replyWindowDays ?? 30;
+  const portal = pack?.portal ?? "the portal";
+  const left = c ? Math.ceil((new Date(c.noticeDate).getTime() + windowDays * 86400000 - Date.now()) / 86400000) : 0;
+
+  if (!c) return <main className="p-10 text-stone-500">Loading…</main>;
+
+  return (
+    <main className="mx-auto w-full max-w-7xl px-5 pb-24">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-stone-900 py-6">
+        <div>
+          <h1 className="font-serif text-5xl font-black tracking-tight">
+            Overruled<span className="text-red-700">.</span>
+          </h1>
+          <p className="mt-1 text-stone-600">Your application came back with objections. The agent answers every one, and an officer agent tries to reject each answer first.</p>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <button onClick={() => setHindi((h) => !h)} className="rounded-full border border-stone-400 px-3 py-1 hover:bg-stone-200">
+            {hindi ? "English" : "हिन्दी"}
+          </button>
+          {mode && (
+            <span className={`rounded-full px-3 py-1 font-medium ${mode === "live" ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"}`}>
+              {mode === "live" ? "Live model" : "Saved demo run"}
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[340px_1fr]">
+        {/* Case file */}
+        <aside className="space-y-5">
+          {cases.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {cases.map((x) => (
+                <button key={x.id} onClick={() => pick(x)} disabled={running} className={`rounded-md border px-3 py-1.5 text-sm ${x.id === c.id ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:bg-stone-200"}`}>
+                  {x.title}
+                </button>
+              ))}
+            </div>
+          )}
+          <section className="rounded-lg border border-stone-300 bg-white p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Sample case · fictional{pack ? ` · ${pack.name}` : ""}</p>
+            <h2 className="mt-1 text-lg font-bold">{c.title}</h2>
+            <p className="text-sm text-stone-600">{c.blurb}</p>
+            <div className={`mt-3 rounded-md px-3 py-2 text-sm font-medium ${left <= 7 ? "bg-red-50 text-red-800" : "bg-stone-100 text-stone-800"}`}>
+              {left > 0 ? `${left} days left to reply` : "Reply window has passed"} <span className="font-normal text-stone-500">of {windowDays}</span>
+            </div>
+          </section>
+
+          <section className="rounded-lg border-l-4 border-red-700 bg-red-50 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-red-800">Officer&apos;s notice</p>
+            <p className="mt-2 font-serif text-[15px] leading-relaxed text-stone-800">{c.notice}</p>
+          </section>
+
+          <section className="rounded-lg border border-stone-300 bg-white p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Application</p>
+            <dl className="mt-2 space-y-2 text-sm">
+              {Object.entries(c.application).map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-stone-500">{k}</dt>
+                  <dd className="font-medium">
+                    {corrected[k] ? (
+                      <>
+                        <span className="text-red-700 line-through decoration-2">{v}</span> <span className="rounded bg-emerald-100 px-1 text-emerald-900">{corrected[k]}</span>
+                      </>
+                    ) : (
+                      v
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="rounded-lg border border-stone-300 bg-white p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Documents</p>
+            <ul className="mt-2 space-y-1 text-sm">
+              {c.documents.map((d) => (
+                <li key={d.id}>
+                  <details>
+                    <summary className="cursor-pointer font-medium hover:text-red-700">{d.title}</summary>
+                    <p className="mt-1 rounded bg-stone-100 p-2 text-stone-700">{d.text}</p>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+
+        {/* Duel */}
+        <section>
+          {objections.length === 0 ? (
+            <div className="rounded-xl border-2 border-dashed border-stone-300 p-12 text-center">
+              <p className="text-lg text-stone-700">
+                {c.owner} has {left} days to answer the officer. She doesn&apos;t know what the notice means.
+              </p>
+              <button onClick={() => start()} disabled={running} className="mt-6 rounded-lg bg-red-700 px-8 py-3 text-lg font-bold text-white shadow hover:bg-red-800 disabled:opacity-50">
+                {running ? note || "Starting…" : "Answer the officer"}
+              </button>
+              {!hasLive && <p className="mt-3 text-sm text-stone-500">No API key is set on this server, so this plays a saved run through the real agent loop and tools.</p>}
+            </div>
+          ) : (
+            <>
+              <div className="mb-4 flex items-center justify-between">
+                <p className="text-sm text-stone-600">
+                  <b className="text-stone-900">{resolved.length}</b> of {objections.length} objections answered
+                  {running && note && <span className="ml-3 animate-pulse text-stone-500">{note}…</span>}
+                </p>
+                <button onClick={() => start()} disabled={running} className="text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
+                  Start over
+                </button>
+              </div>
+              <div className="space-y-5">
+                {objections.map((o) => (
+                  <Card key={o.id} o={o} hindi={hindi} items={threads[o.id] || []} status={status[o.id] || "queued"} c={c} running={running} canObject={mode === "live"} onAnswer={answer} onObject={object} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {error && (
+            <div className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+              <b>The live model failed:</b> {error}
+              <button onClick={() => start(true)} className="ml-3 underline">
+                Play the saved run instead
+              </button>
+            </div>
+          )}
+
+          {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} portal={portal} />}
+        </section>
+      </div>
+
+      <footer className="mt-16 border-t border-stone-300 pt-4 text-xs text-stone-500">
+        Hackathon prototype. The officer is an AI agent, not a government officer, and sample cases are fictional. Rules marked “practice” are not official text. The owner reviews and submits the reply themselves. Inspired by CrossBeam.
+      </footer>
+    </main>
+  );
+}
+
+function Card(p: {
+  o: Objection;
+  hindi: boolean;
+  items: Item[];
+  status: Status;
+  c: CaseFile;
+  running: boolean;
+  canObject: boolean;
+  onAnswer: (o: Objection, q: string, a: string, h?: Hint) => void;
+  onObject: (o: Objection, t: string) => void;
+}) {
+  const { o, items, status } = p;
+  const [text, setText] = useState("");
+  const [obj, setObj] = useState("");
+  const last = items[items.length - 1];
+  const q = status === "waiting" && last?.k === "question" ? last.question : null;
+  const hint = q ? p.c.hints?.find((h) => h.keywords.some((k) => q.toLowerCase().includes(k))) : undefined;
+  const pill: Record<Status, string> = {
+    queued: "bg-stone-200 text-stone-600",
+    working: "bg-amber-100 text-amber-900 animate-pulse",
+    waiting: "bg-blue-100 text-blue-900",
+    resolved: "bg-emerald-600 text-white",
+    escalated: "bg-red-700 text-white",
+  };
+  const label: Record<Status, string> = { queued: "Queued", working: "In dispute", waiting: "Needs your answer", resolved: "Overruled", escalated: "Needs a person" };
+
+  return (
+    <article className={`rounded-xl border bg-white shadow-sm ${status === "resolved" ? "border-emerald-500" : "border-stone-300"}`}>
+      <div className="flex items-start justify-between gap-4 border-b border-stone-200 p-4">
+        <div>
+          <h3 className="font-bold">
+            <span className="mr-2 text-stone-400">{o.id}</span>
+            {o.title}
+          </h3>
+          <p className="mt-1 font-serif text-sm italic text-red-800">“{o.quote}”</p>
+          <p className="mt-2 rounded bg-stone-100 px-3 py-2 text-[15px]">
+            <span className="mr-1 text-xs font-semibold uppercase text-stone-500">Means:</span>
+            {p.hindi ? o.plainHi : o.plain}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${pill[status]}`}>{label[status]}</span>
+      </div>
+
+      {items.length > 0 && (
+        <div className="space-y-3 p-4">
+          {items.map((it, i) => {
+            if (it.k === "step")
+              return (
+                <div key={i} className="max-w-[85%] text-sm">
+                  <p className="text-stone-700">{it.thought}</p>
+                  <ul className="mt-1.5 space-y-1">
+                    {it.actions.map((a, j) => (
+                      <li key={j}>
+                        <details className="rounded border border-stone-200 bg-stone-50 px-2 py-1">
+                          <summary className="cursor-pointer text-stone-600">
+                            <span className="font-medium text-stone-900">{TOOL_LABEL[a.tool] || a.tool}</span> {Object.values(a.args).join(" · ")}
+                            {a.result.startsWith("MISMATCH") && <b className="ml-2 text-red-700">mismatch</b>}
+                            {a.result.startsWith("MATCH") && <b className="ml-2 text-emerald-700">match</b>}
+                          </summary>
+                          <p className="mt-1 whitespace-pre-wrap text-stone-600">{a.result}</p>
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            if (it.k === "question")
+              return (
+                <div key={i} className="max-w-[85%] rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
+                  <p className="text-xs font-semibold uppercase text-blue-800">Agent asks the owner</p>
+                  <p className="mt-1">{it.question}</p>
+                </div>
+              );
+            if (it.k === "answer")
+              return (
+                <div key={i} className="max-w-[85%] rounded-lg bg-stone-100 p-3 text-sm">
+                  <p className="text-xs font-semibold uppercase text-stone-500">{p.c.owner}</p>
+                  <p className="mt-1">{it.answer}</p>
+                </div>
+              );
+            if (it.k === "draft")
+              return (
+                <div key={i} className="max-w-[85%]">
+                  <p className="mb-1 text-sm text-stone-700">{it.thought}</p>
+                  <div className="rounded-lg border border-stone-900 p-3 text-sm">
+                    <p className="text-xs font-semibold uppercase text-stone-500">Reply, round {it.round}</p>
+                    <p className="mt-1">{it.draft.reply}</p>
+                    {it.draft.attach.length > 0 && <p className="mt-2 text-xs text-stone-500">Attached: {it.draft.attach.map((id) => p.c.documents.find((d) => d.id === id)?.title || id).join(", ")}</p>}
+                  </div>
+                </div>
+              );
+            const ok = it.verdict.verdict === "accept";
+            return (
+              <div key={i} className={`ml-auto max-w-[85%] rounded-lg p-3 text-sm ${ok ? "bg-emerald-50 text-emerald-950" : "bg-red-700 text-white"}`}>
+                <p className="text-xs font-bold uppercase tracking-wide">
+                  {it.by === "human" ? "You, as the officer" : it.by === "rules" ? "Rule check" : "Officer agent"} · {ok ? "Accepted" : "Objection"}
+                </p>
+                <p className="mt-1">{it.verdict.reason}</p>
+              </div>
+            );
+          })}
+
+          {q && (
+            <form
+              className="flex flex-wrap gap-2 pt-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (text.trim()) p.onAnswer(o, q, text.trim());
+                setText("");
+              }}
+            >
+              {hint && (
+                <button type="button" onClick={() => p.onAnswer(o, q, hint.answer, hint)} className="w-full rounded-lg border border-blue-300 bg-white p-2 text-left text-sm hover:bg-blue-50">
+                  <span className="text-xs font-semibold uppercase text-blue-800">Answer as {p.c.owner}{hint.addDoc ? " and upload the letter" : ""}:</span> {hint.answer}
+                </button>
+              )}
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your own answer" className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+              <button className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Send</button>
+            </form>
+          )}
+
+          {status === "resolved" && p.canObject && (
+            <form
+              className="flex gap-2 border-t border-dashed border-stone-300 pt-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (obj.trim() && !p.running) p.onObject(o, obj.trim());
+                setObj("");
+              }}
+            >
+              <input value={obj} onChange={(e) => setObj(e.target.value)} placeholder="Play the officer: type your own objection to this reply" className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+              <button disabled={p.running} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+                Object
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; corrected: Record<string, string>; left: number; portal: string }) {
+  const [copied, setCopied] = useState(false);
+  const text = p.objections
+    .map((o, i) => {
+      const r = p.resolved.find((x) => x.objectionId === o.id)!;
+      const docs = r.draft.attach.map((id) => p.c.documents.find((d) => d.id === id)?.title || id).join("; ");
+      return `Query ${i + 1}: ${o.quote}\nResponse: ${r.draft.reply}${docs ? `\nUpload: ${docs}` : ""}`;
+    })
+    .join("\n\n");
+  return (
+    <div className="relative mt-10 overflow-hidden rounded-xl border-2 border-stone-900 bg-white p-6">
+      <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
+      <h2 className="text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Every objection survived the officer agent. {p.c.owner} reviews this and submits it herself, with {p.left} days to spare.
+      </p>
+      {Object.keys(p.corrected).length > 0 && (
+        <div className="mt-4 rounded-lg bg-stone-100 p-3 text-sm">
+          <p className="font-semibold">First, correct these fields in the application:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {Object.entries(p.corrected).map(([k, v]) => (
+              <li key={k}>
+                {k}: <b>{v}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-stone-300 p-4 font-sans text-sm leading-relaxed">{text}</pre>
+      <button
+        onClick={() => {
+          navigator.clipboard.writeText(text);
+          setCopied(true);
+        }}
+        className="mt-4 rounded-lg bg-stone-900 px-5 py-2 text-sm font-medium text-white"
+      >
+        {copied ? "Copied" : "Copy the reply"}
+      </button>
+    </div>
+  );
+}
