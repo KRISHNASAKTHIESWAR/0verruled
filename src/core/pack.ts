@@ -91,7 +91,7 @@ const isWeekday = (t: number) => {
 };
 
 /** Days left to reply, in the pack's own unit: calendar days, or working days (Mon-Fri). Negative once overdue. */
-export function daysLeft(pack: Pack, noticeDate: string, now = new Date()): number {
+export function daysLeft(pack: Pick<Pack, "replyWindowDays" | "workingDays">, noticeDate: string, now = new Date()): number {
   const start = new Date(noticeDate).getTime();
   if (!pack.workingDays) return Math.ceil((start + pack.replyWindowDays * DAY - now.getTime()) / DAY);
 
