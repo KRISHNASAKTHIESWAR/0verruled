@@ -51,12 +51,23 @@ const sharedTools = (pack: Pack): ToolDef[] => [
         .filter((w) => w && !hay.includes(` ${w} `));
       return missing.length
         ? `MISMATCH. Application says "${v}". Not found in ${d.title}: ${missing.join(", ")}.`
-        : `MATCH. "${v}" appears in ${d.title}.`;
+        : `MATCH. Every word of "${v}" appears in ${d.title}. This does not show the value is complete: read the document to compare in full.`;
     },
   },
 ];
 
-export const toolsFor = (pack: Pack): ToolDef[] => [...sharedTools(pack), ...pack.tools];
+const canCorrect: (pack: Pack) => ToolDef = (pack) => ({
+  name: "can_correct",
+  help: 'can_correct {"field": "<application field>"} : whether this field may be corrected in a reply, or is locked.',
+  run: (c, a) => {
+    if (!(a.field in c.application)) return `No application field "${a.field}". Fields: ${Object.keys(c.application).join(", ")}`;
+    return (pack.lockedFields || []).includes(a.field)
+      ? `LOCKED. "${a.field}" cannot be changed in a reply. A fresh application is needed to change it.`
+      : `ALLOWED. "${a.field}" may be corrected in the reply.`;
+  },
+});
+
+export const toolsFor = (pack: Pack): ToolDef[] => [...sharedTools(pack), canCorrect(pack), ...pack.tools];
 
 export const toolHelp = (pack: Pack): string =>
   `Tools (all are exact, deterministic checks):\n${toolsFor(pack)
@@ -73,7 +84,25 @@ export function runTool(pack: Pack, c: CaseFile, call: ToolCall): string {
   }
 }
 
+const DAY = 86_400_000;
+const isWeekday = (t: number) => {
+  const d = new Date(t).getUTCDay();
+  return d !== 0 && d !== 6;
+};
+
+/** Days left to reply, in the pack's own unit: calendar days, or working days (Mon-Fri). Negative once overdue. */
 export function daysLeft(pack: Pack, noticeDate: string, now = new Date()): number {
-  const due = new Date(noticeDate).getTime() + pack.replyWindowDays * 86_400_000;
-  return Math.ceil((due - now.getTime()) / 86_400_000);
+  const start = new Date(noticeDate).getTime();
+  if (!pack.workingDays) return Math.ceil((start + pack.replyWindowDays * DAY - now.getTime()) / DAY);
+
+  let due = start;
+  for (let n = pack.replyWindowDays; n > 0; ) {
+    due += DAY;
+    if (isWeekday(due)) n--;
+  }
+  const today = Math.floor(now.getTime() / DAY) * DAY;
+  const [from, to, sign] = due >= today ? [today, due, 1] : [due, today, -1];
+  let count = 0;
+  for (let t = from + DAY; t <= to; t += DAY) if (isWeekday(t)) count++;
+  return sign * count;
 }

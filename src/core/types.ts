@@ -93,6 +93,8 @@ export type Pack = {
   officer: string; // who the officer agent plays
   portal: string; // where the owner submits the reply
   replyWindowDays: number;
+  workingDays?: boolean; // count the window in working days (Mon-Fri; public holidays are not modelled)
+  lockedFields?: string[]; // application fields a reply is not allowed to correct
   rules: Rule[];
   tools: ToolDef[]; // pack-specific checks, added to the shared ones
   cases: CaseFile[];
