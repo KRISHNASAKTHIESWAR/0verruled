@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Portal } from "@/ui/Portal";
 import type { CaseFile, Draft, Ev, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
 
 type Item =
@@ -292,6 +293,7 @@ export default function Home() {
           )}
 
           {allDone && <Pack c={c} objections={objections} resolved={resolved} corrected={corrected} left={left} portal={portal} />}
+          {allDone && !running && <Portal key={resolved.map((r) => r.objectionId + r.rounds).join()} c={c} objections={objections} resolved={resolved} portal={portal} />}
         </section>
       </div>
 
@@ -456,8 +458,8 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
   return (
     <div className="relative mt-10 overflow-hidden rounded-xl border-2 border-stone-900 bg-white p-6">
       <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
-      <h2 className="text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
-      <p className="mt-1 text-sm text-stone-600">
+      <h2 className="pr-56 text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
+      <p className="mt-1 max-w-xl pr-56 text-sm text-stone-600">
         Every objection survived the officer agent. {p.c.owner} reviews this and submits it herself, with {p.left} days to spare.
       </p>
       {Object.keys(p.corrected).length > 0 && (
