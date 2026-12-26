@@ -115,8 +115,19 @@ export const repairShopScript: Script = {
         },
         {
           thought:
-            "The bill is in the name of Abdul Ali. Farhan's PAN card lists Abdul Ali as his father, but I must confirm this with him. If so, this is a consent case under G2, which needs a consent letter that I cannot write for him.",
-          ask: "The electricity bill is in the name of Abdul Ali. Who is he to you, and has he given you a signed letter allowing you to run your shop there?",
+            "The bill is in the name of Abdul Ali. Farhan's PAN card lists Abdul Ali as his father, but I must confirm this with him. If so, this is a consent case under G2, which needs a consent letter. Only Abdul Ali can sign it, but I can prepare the wording.",
+          actions: [
+            {
+              tool: "draft_letter",
+              args: { template: "consent", signer: "Abdul Ali", applicant: "Farhan Ali", business: "Farhan Mobile Care", address: FULL_ADDRESS },
+            },
+          ],
+        },
+        {
+          thought:
+            "The draft is unsigned, so it is not on file and I cannot attach it. I will ask Farhan who Abdul Ali is and whether a signed letter exists, and hand him the draft in case it does not.",
+          ask: "The electricity bill is in the name of Abdul Ali. Who is he to you, and has he given you a signed letter allowing you to run your shop there? If not, I have drafted one for him to sign.",
+          letter: "consent",
         },
         {
           thought:

@@ -1,6 +1,7 @@
 import type { Pack } from "@/core/types";
 import { kiranaCase, kiranaScript } from "./cases/kirana";
 import { pickleCase, pickleScript } from "./cases/pickle";
+import { LETTERS } from "./letters";
 import { RULES, tierFor } from "./rules";
 
 const digits = (s: string | undefined) => Number((s || "0").replace(/[^0-9.]/g, ""));
@@ -23,6 +24,7 @@ export const fssaiPack: Pack = {
       },
     },
   ],
+  letters: LETTERS,
   cases: [pickleCase, kiranaCase],
   scripts: { [pickleCase.id]: pickleScript, [kiranaCase.id]: kiranaScript },
 };

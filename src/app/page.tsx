@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cited, RuleCard, citedIds, type RuleInfo } from "@/ui/Cited";
 import { Intake } from "@/ui/Intake";
+import { LetterDraft } from "@/ui/Letter";
 import { Portal } from "@/ui/Portal";
 import { isOwnCase } from "@/core/intake";
 import { daysLeft } from "@/core/pack";
-import type { CaseFile, Draft, Ev, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
+import type { CaseFile, Draft, Ev, Letter, Hint, Objection, QA, Resolved, RunRequest, ToolResult, Verdict } from "@/core/types";
 
 type Item =
   | { k: "step"; thought: string; actions: ToolResult[] }
-  | { k: "question"; question: string }
+  | { k: "question"; question: string; letter?: Letter }
   | { k: "answer"; answer: string }
   | { k: "draft"; round: number; thought: string; draft: Draft }
   | { k: "officer"; round: number; verdict: Verdict; by: "agent" | "rules" | "human" };
@@ -22,6 +23,7 @@ const TOOL_LABEL: Record<string, string> = {
   lookup_rule: "Looked up rule",
   check_match: "Compared with document",
   check_tier: "Checked licence category",
+  draft_letter: "Drafted a letter to be signed",
 };
 
 export default function Home() {
@@ -77,7 +79,7 @@ export default function Home() {
         break;
       case "question":
         setStatus((s) => ({ ...s, [e.objectionId]: "waiting" }));
-        push(e.objectionId, { k: "question", question: e.question });
+        push(e.objectionId, { k: "question", question: e.question, letter: e.letter });
         break;
       case "draft":
         setStatus((s) => ({ ...s, [e.objectionId]: "working" }));
@@ -156,7 +158,11 @@ export default function Home() {
     setC(next);
     const qa = [...st.current.answers, { objectionId: o.id, question, answer: text }];
     setAnswers(qa);
-    setThreads((t) => ({ ...t, [o.id]: [{ k: "question", question }, { k: "answer", answer: text }] }));
+    // The drafted letter stays with the question, so it is still there after the owner answers.
+    setThreads((t) => {
+      const asked = (t[o.id] || []).find((i) => i.k === "question" && i.question === question);
+      return { ...t, [o.id]: [asked || { k: "question", question }, { k: "answer", answer: text }] };
+    });
     setStatus((s) => ({ ...s, [o.id]: "working" }));
     post({ caseFile: next, objections: st.current.objections, answers: qa, resolved: st.current.resolved, forceReplay: mode === "replay" });
   };
@@ -413,6 +419,7 @@ function Card(p: {
                 <div key={i} className="max-w-[85%] rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
                   <p className="text-xs font-semibold uppercase text-blue-800">Agent asks the owner</p>
                   <p className="mt-1">{it.question}</p>
+                  {it.letter && <LetterDraft letter={it.letter} />}
                 </div>
               );
             if (it.k === "answer")
@@ -449,6 +456,7 @@ function Card(p: {
               <p className="text-xs font-bold uppercase tracking-wide text-red-800">Handed to a person</p>
               <p className="mt-1">{p.escalation || "The agent could not get a reply past the officer agent."}</p>
               <p className="mt-1 text-stone-600">The agent stopped here instead of inventing a document or a rule.</p>
+              {items.some((i) => i.k === "question" && i.letter) && <p className="mt-1 font-medium">The way forward is the letter drafted above: get it signed, upload the signed copy and run again.</p>}
             </div>
           )}
 

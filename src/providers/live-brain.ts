@@ -38,13 +38,14 @@ ${toolHelp(pack)}
 
 Reply with exactly one JSON object, in one of three shapes:
 1. Investigate: {"thought":"...","actions":[{"tool":"...","args":{...}}]}  (up to 4 tool calls at once)
-2. Ask the owner: {"thought":"...","ask":"one short, simple question"}  (only for facts or documents that no tool can give you)
+2. Ask the owner: {"thought":"...","ask":"one short, simple question","letter":"<template id, optional>"}  (only for facts or documents that no tool can give you)
 3. Final draft: {"thought":"...","final":{"reply":"...","attach":["doc ids"],"changes":[{"field":"application field name","to":"corrected value"}]}}
 
 Hard rules:
 - Never state a rule unless lookup_rule returned it. Cite it by its id, like [R3].
 - Never claim a document says something you have not read with read_document.
 - Never invent a document. If a needed document is missing, ask the owner.
+- If the missing document is a letter a third person must sign and draft_letter has a template for it, call draft_letter first, then ask the owner and put that template id in "letter" so they receive the wording. A drafted letter is unsigned: never attach it and never describe it as signed or received.
 - If the application itself is wrong, correct it through "changes". Never suggest altering a supporting document.
 - The reply is addressed to the officer: formal, specific, under 90 words, and it answers this objection only.
 - If the officer rejected your draft, fix exactly what they raised.`,

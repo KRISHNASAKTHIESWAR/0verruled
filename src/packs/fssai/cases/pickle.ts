@@ -139,8 +139,26 @@ export const pickleScript: Script = {
         },
         {
           thought:
-            "The rent agreement names Ramesh Kumar as tenant. Sunita's Aadhaar says 'W/O Ramesh Kumar', so he may be her husband, but I must not assume. A No Objection Certificate from him is the usual fix, and I cannot create that document myself.",
-          ask: "The rent agreement is in Ramesh Kumar's name, not yours. How is he related to you, and has he signed a letter allowing you to run the business from this house?",
+            "The rent agreement names Ramesh Kumar as tenant. Sunita's Aadhaar says 'W/O Ramesh Kumar', so he may be her husband, but I must not assume. A No Objection Certificate from him is the usual fix. Only he can sign one, but I can prepare the wording so that getting it takes him a minute.",
+          actions: [
+            {
+              tool: "draft_letter",
+              args: {
+                template: "noc",
+                signer: "Ramesh Kumar",
+                signer_role: "tenant under the rent agreement dated 1 April 2026",
+                applicant: "Sunita Devi",
+                business: "Sunita Homemade Achaar",
+                address: "House No. 41, Shanti Nagar, Indore 452010",
+              },
+            },
+          ],
+        },
+        {
+          thought:
+            "The letter is drafted but unsigned, so it is not a document I can attach. I will ask Sunita how he is related to her and whether a signed letter already exists, and give her the draft in case it does not.",
+          ask: "The rent agreement is in Ramesh Kumar's name, not yours. How is he related to you, and has he signed a letter allowing you to run the business from this house? If not, I have drafted one for him to sign.",
+          letter: "noc",
         },
         {
           thought: "Sunita says Ramesh is her husband and has signed a letter. I will read it before relying on it.",

@@ -22,6 +22,7 @@ The people who receive these notices run pickle businesses, grocery shops and re
 1. **Reads the notice** and splits it into separate objections, each explained in plain English and Hindi.
 2. **Investigates each objection with tools**: it reads the uploaded documents, looks up the rule, compares the form with the papers, and checks which fields may be corrected.
 3. **Asks the owner** when a paper is missing, instead of assuming it exists.
+   - **Drafts the letter a third person must sign**, such as a landlord's No Objection Certificate or a parent's consent letter, so the owner can copy, print or send it on WhatsApp. The agent never signs or attaches a draft.
 4. **Drafts a reply** that cites only rules from its rules pack. Each citation opens to the rule's wording and source.
 5. **Faces the officer agent.** A second agent, instructed to find any reason to reject, reviews the draft. A rejected draft goes back to the first agent, for up to three rounds.
 6. **Hands over to a person** when it cannot win honestly. It does not invent a document or a rule to get through.
@@ -61,7 +62,7 @@ flowchart LR
 | `src/providers` | The model connection, and the two "brains" the loop can use: the live model or a saved run. |
 | `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
 | `src/app`, `src/ui` | The page, the API routes and the components. |
-| `tests` | 128 tests. |
+| `tests` | 144 tests. |
 
 **Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
 
@@ -117,6 +118,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.
 - **The Hindi text has not been reviewed by a native speaker.**
+- **Drafted letters are fill-in templates, not legal advice.** The real person must read and sign them, and only the signed copy the owner uploads counts as a document.
 - **This is not legal advice.**
 
 ## Sources for the rules

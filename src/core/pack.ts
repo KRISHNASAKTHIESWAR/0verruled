@@ -1,4 +1,4 @@
-import type { CaseFile, Pack, ToolCall, ToolDef } from "./types";
+import type { CaseFile, Letter, Pack, ToolCall, ToolDef } from "./types";
 
 const norm = (s: string) =>
   s
@@ -67,7 +67,39 @@ const canCorrect: (pack: Pack) => ToolDef = (pack) => ({
   },
 });
 
-export const toolsFor = (pack: Pack): ToolDef[] => [...sharedTools(pack), canCorrect(pack), ...pack.tools];
+/**
+ * Fills one of the pack's letter templates. Refuses, rather than guesses, when the template is unknown
+ * or a fact is missing. The result is wording for a real person to sign, never a signed document.
+ */
+export function draftLetter(pack: Pack, args: Record<string, string>): { ok: true; letter: Letter } | { ok: false; message: string } {
+  const templates = pack.letters || [];
+  const t = templates.find((x) => x.id === args.template);
+  if (!t)
+    return {
+      ok: false,
+      message: `No letter template "${args.template ?? ""}". Available: ${templates.map((x) => x.id).join(", ") || "none"}. Do not write a letter without a template.`,
+    };
+  const facts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(args)) if (typeof v === "string" && v.trim()) facts[k] = v.trim();
+  const missing = t.needs.filter((k) => !facts[k]);
+  if (missing.length) return { ok: false, message: `Cannot draft "${t.title}": missing ${missing.join(", ")}. Find these facts first; do not guess them.` };
+  return { ok: true, letter: { templateId: t.id, title: t.title, signer: facts.signer, text: t.render(facts), note: t.note } };
+}
+
+export const DRAFT_WARNING = "This is unsigned wording, not a document on file. Do not attach it or call it signed; ask the owner to get it signed and upload the signed copy.";
+
+const letterTool: (pack: Pack) => ToolDef = (pack) => ({
+  name: "draft_letter",
+  help: `draft_letter {"template": "<id>", ...facts} : wording of a letter that a third person must sign, for the owner to pass on. It is never signed or attached by you. Templates: ${(pack.letters || [])
+    .map((t) => `${t.id} (${t.whenToUse}; facts: ${t.needs.join(", ")})`)
+    .join("; ")}.`,
+  run: (_c, a) => {
+    const r = draftLetter(pack, a);
+    return r.ok ? `DRAFT FOR ${r.letter.signer.toUpperCase()} TO SIGN. ${DRAFT_WARNING}\n\n${r.letter.text}` : r.message;
+  },
+});
+
+export const toolsFor = (pack: Pack): ToolDef[] => [...sharedTools(pack), canCorrect(pack), ...(pack.letters?.length ? [letterTool(pack)] : []), ...pack.tools];
 
 export const toolHelp = (pack: Pack): string =>
   `Tools (all are exact, deterministic checks):\n${toolsFor(pack)

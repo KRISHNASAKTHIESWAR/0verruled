@@ -1,6 +1,6 @@
 {
   "mode": "saved runs",
-  "generatedAt": "2026-12-26T21:49:00.664Z",
+  "generatedAt": "2026-12-26T22:20:10.908Z",
   "cases": [
     {
       "packId": "fssai",
@@ -14,7 +14,7 @@
       "questions": 1,
       "officerRejections": 1,
       "ruleRejections": 0,
-      "toolCalls": 11,
+      "toolCalls": 12,
       "checks": [
         {
           "id": "finished",
@@ -67,7 +67,7 @@
       "questions": 1,
       "officerRejections": 3,
       "ruleRejections": 0,
-      "toolCalls": 10,
+      "toolCalls": 11,
       "checks": [
         {
           "id": "finished",
@@ -120,7 +120,7 @@
       "questions": 1,
       "officerRejections": 1,
       "ruleRejections": 0,
-      "toolCalls": 12,
+      "toolCalls": 13,
       "checks": [
         {
           "id": "finished",
