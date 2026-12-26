@@ -34,7 +34,7 @@ export type Draft = {
 
 export type AgentTurn =
   | { thought: string; actions: ToolCall[] }
-  | { thought: string; ask: string }
+  | { thought: string; ask: string; letter?: string } // letter: id of a template already drafted with draft_letter
   | { thought: string; final: Draft };
 
 export type Verdict = { verdict: "accept" | "reject"; reason: string };
@@ -57,7 +57,7 @@ export type Ev =
   | { type: "status"; text: string }
   | { type: "objections"; items: Objection[] }
   | { type: "step"; objectionId: string; thought: string; actions: ToolResult[] }
-  | { type: "question"; objectionId: string; question: string }
+  | { type: "question"; objectionId: string; question: string; letter?: Letter }
   | { type: "draft"; objectionId: string; round: number; thought: string; draft: Draft }
   | { type: "officer"; objectionId: string; round: number; verdict: Verdict; by: "agent" | "rules" | "human" }
   | { type: "resolved"; objectionId: string; draft: Draft; rounds: number }
@@ -82,6 +82,21 @@ export type ToolDef = {
   run: (c: CaseFile, args: Record<string, string>) => string; // must be deterministic
 };
 
+/**
+ * A letter that a third person (a landlord, a relative) has to sign. The agent may draft the wording.
+ * It never signs one, and a draft is not a document on file until the owner uploads the signed copy.
+ */
+export type LetterTemplate = {
+  id: string;
+  title: string;
+  whenToUse: string; // one line shown to the model
+  needs: string[]; // facts the agent must supply; "signer" is always one of them
+  note: string; // shown to the owner under the draft: where the requirement comes from, what else to send
+  render: (facts: Record<string, string>) => string;
+};
+
+export type Letter = { templateId: string; title: string; signer: string; text: string; note: string };
+
 export type Script = {
   objections: Objection[];
   plays: Record<string, { turns: AgentTurn[]; verdicts: Verdict[] }>;
@@ -97,6 +112,7 @@ export type Pack = {
   lockedFields?: string[]; // application fields a reply is not allowed to correct
   rules: Rule[];
   tools: ToolDef[]; // pack-specific checks, added to the shared ones
+  letters?: LetterTemplate[]; // letters the agent may draft for a third person to sign
   cases: CaseFile[];
   scripts: Record<string, Script>; // saved runs, by case id
 };

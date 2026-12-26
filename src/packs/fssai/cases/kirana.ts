@@ -116,8 +116,26 @@ export const kiranaScript: Script = {
         },
         {
           thought:
-            "The bill is in the name of Harish Tandon. R5 says the usual fix is a rent agreement, or a No Objection Certificate signed by him. Neither is uploaded. Only Meena can tell me whether one exists, and I cannot write either paper for her.",
-          ask: "The shop's electricity bill is in the name of Harish Tandon. Do you have a rent agreement with him, or a signed letter from him allowing you to run the shop there?",
+            "The bill is in the name of Harish Tandon. R5 says the usual fix is a rent agreement, or a No Objection Certificate signed by him. Neither is uploaded. Only he can sign such a letter, but I can prepare the wording for him.",
+          actions: [
+            {
+              tool: "draft_letter",
+              args: {
+                template: "noc",
+                signer: "Harish Tandon",
+                signer_role: "holder of the electricity connection",
+                applicant: "Meena Gupta",
+                business: "Gupta Kirana Store",
+                address: SHOP,
+              },
+            },
+          ],
+        },
+        {
+          thought:
+            "The draft is unsigned, so it is not on file. Only Meena can tell me whether a rent agreement or a signed letter already exists. I will ask, and give her the draft in case it does not.",
+          ask: "The shop's electricity bill is in the name of Harish Tandon. Do you have a rent agreement with him, or a signed letter from him allowing you to run the shop there? If not, I have drafted one for him to sign.",
+          letter: "noc",
         },
         {
           thought:
@@ -149,7 +167,7 @@ export const kiranaScript: Script = {
         },
         {
           thought:
-            "There is nothing else truthful to attach, and I will not draft a letter in the landlord's name. I will state the position plainly. If this is refused, a person has to take it from here: Meena with her landlord, or the Registering Authority.",
+            "There is nothing else truthful to attach. The letter I drafted is unsigned, and I will not attach it or pass it off as the landlord's. I will state the position plainly. If this is refused, a person has to take it from here: Meena with her landlord, or the Registering Authority.",
           final: {
             reply:
               "The applicant has no rent agreement and cannot obtain the owner's signed No Objection Certificate within the reply period. No other document exists and none is offered. The applicant requests guidance on any other proof the Authority will accept, and will upload the owner's letter or a rent agreement as soon as it is signed.",

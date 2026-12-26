@@ -1,6 +1,6 @@
 import type { Brain, History } from "./brain";
-import { runTool } from "./pack";
-import type { CaseFile, Draft, Ev, Objection, Pack, RunRequest, Verdict } from "./types";
+import { draftLetter, runTool } from "./pack";
+import type { CaseFile, Draft, Ev, Letter, Objection, Pack, RunRequest, Verdict } from "./types";
 
 export const MAX_TURNS = 8; // agent turns per objection before giving up
 export const MAX_ROUNDS = 3; // drafts the officer may reject before a person takes over
@@ -22,6 +22,20 @@ export function ruleCheck(pack: Pack, c: CaseFile, d: Draft): Verdict | null {
   if (locked.length)
     return { verdict: "reject", reason: `These particulars cannot be changed in a reply: ${locked.map((l) => l.field).join(", ")}.` };
   return null;
+}
+
+/** The letter a question may carry is only ever what draft_letter produced earlier in this objection, never free text from the model. */
+function draftedLetter(pack: Pack, history: History, templateId: string): Letter | undefined {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    if (h.kind !== "tools") continue;
+    for (const r of [...h.results].reverse()) {
+      if (r.tool !== "draft_letter" || r.args?.template !== templateId) continue;
+      const d = draftLetter(pack, r.args);
+      if (d.ok) return d.letter;
+    }
+  }
+  return undefined;
 }
 
 async function solve(brain: Brain, pack: Pack, o: Objection, req: RunRequest, emit: (e: Ev) => void) {
@@ -49,7 +63,8 @@ async function solve(brain: Brain, pack: Pack, o: Objection, req: RunRequest, em
       continue;
     }
     if ("ask" in t && t.ask) {
-      emit({ type: "question", objectionId: o.id, question: t.ask });
+      const letter = t.letter ? draftedLetter(pack, history, t.letter) : undefined;
+      emit({ type: "question", objectionId: o.id, question: t.ask, ...(letter ? { letter } : {}) });
       return;
     }
     if ("final" in t && t.final) {
