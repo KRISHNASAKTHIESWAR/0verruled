@@ -169,16 +169,20 @@ describe("a provider added later through the environment", () => {
     await askJSON(serverCreds()!, "s", "u");
     expect((spy.mock.calls[0] as unknown as [string])[0]).toBe("http://localhost:11434/v1/chat/completions");
   });
-  it("turns off long thinking for Z.ai, and sends that setting to nobody else", async () => {
+  it("turns off long thinking on hosts that need it, and sends that setting to nobody else", async () => {
     const spy = vi.fn(async () => Response.json({ choices: [{ message: { content: "{}" } }] }));
     vi.stubGlobal("fetch", spy);
     vi.stubEnv("LLM_MODEL", "glm-4.5-flash");
-    for (const url of ["https://api.z.ai/api/paas/v4", "http://localhost:11434/v1"]) {
+    for (const url of ["https://api.z.ai/api/paas/v4", "https://integrate.api.nvidia.com/v1", "http://localhost:11434/v1"]) {
       vi.stubEnv("LLM_BASE_URL", url);
       await askJSON(serverCreds()!, "s", "u");
     }
     const bodies = spy.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string));
-    expect(bodies.map((b) => b.thinking)).toEqual([{ type: "disabled" }, undefined]);
+    expect(bodies.map((b) => [b.thinking, b.chat_template_kwargs])).toEqual([
+      [{ type: "disabled" }, undefined],
+      [undefined, { enable_thinking: false }],
+      [undefined, undefined],
+    ]);
   });
   it("ignores half-filled settings", () => {
     vi.stubEnv("LLM_PROVIDER", "groq");
@@ -194,8 +198,8 @@ describe("when the server's model fails", () => {
     const spy = vi.fn(async () => new Response("quota", { status: 400 }));
     vi.stubGlobal("fetch", spy);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const firstEvents = async (headers: Record<string, string>, n: number) => {
-      const res = await runPOST(req({ "x-forwarded-for": "9.9.9.7", ...headers }, { caseFile: pickleCase }));
+    const firstEvents = async (headers: Record<string, string>, n: number, more = {}) => {
+      const res = await runPOST(req({ "x-forwarded-for": "9.9.9.7", ...headers }, { caseFile: pickleCase, ...more }));
       const reader = res.body!.getReader();
       let text = "";
       while (text.split("\n").length <= n) {
@@ -212,6 +216,11 @@ describe("when the server's model fails", () => {
     const calls = spy.mock.calls.length;
     expect((await firstEvents({}, 1))[0]).toMatchObject({ mode: "replay" });
     expect(spy.mock.calls.length).toBe(calls);
+    // A run that began on the live model, with more objections than the saved run knows, starts again instead of crashing.
+    const objections = ["O1", "O2", "O3", "O4"].map((id) => ({ id, title: "From the live model", quote: "q", plain: "p", plainHi: "h" }));
+    const resumed = await firstEvents({}, 4, { objections });
+    expect(resumed[0]).toMatchObject({ mode: "replay", restart: true });
+    expect(resumed.find((e) => e.type === "objections").items).toHaveLength(3);
     const own = await firstEvents({ "x-llm-provider": "groq", "x-llm-key": KEY }, 3);
     expect(own.at(-1).type).toBe("error");
   });

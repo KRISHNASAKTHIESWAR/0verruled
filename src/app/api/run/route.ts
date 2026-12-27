@@ -54,13 +54,17 @@ export async function POST(request: Request) {
   const brain = live ? liveBrainWith(creds!, canSwitch ? { attempts: 2, timeoutMs: 35_000 } : undefined) : backupBrain();
   const busy = `The live model is busy, so this is ${backup === "replay" ? "the saved run of this case" : "the simulated agent"}. To use a live model, connect your own key at the top.`;
 
+  // A saved run only knows its own objections. When a run began on the live model and resumes here, it starts again from the notice.
+  const foreign = spare && backup === "replay" && !!req.objections?.some((o) => !script.objections.some((x) => x.id === o.id && x.title === o.title));
+  const fresh = { caseFile: req.caseFile, answers: req.answers };
+
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(ctrl) {
       const emit = (e: Ev) => ctrl.enqueue(enc.encode(JSON.stringify(e) + "\n"));
       try {
-        emit({ type: "mode", mode, ...(spare ? { note: busy } : {}) });
-        await run(brain, pack, req, emit);
+        emit({ type: "mode", mode, ...(spare ? { note: busy } : {}), ...(foreign ? { restart: true } : {}) });
+        await run(brain, pack, foreign ? fresh : req, emit);
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err);
         const text = creds ? scrub(raw, creds) : raw; // a key must never reach the log or the page
@@ -69,7 +73,7 @@ export async function POST(request: Request) {
           restUntil = Date.now() + REST_MS;
           try {
             emit({ type: "mode", mode: backup, note: busy, restart: true });
-            await run(backupBrain(), pack, { caseFile: req.caseFile, answers: req.answers }, emit);
+            await run(backupBrain(), pack, fresh, emit);
           } catch (again) {
             console.error("[run] backup failed:", again);
             emit({ type: "error", text: "This run could not finish. Press Start over to try again." });

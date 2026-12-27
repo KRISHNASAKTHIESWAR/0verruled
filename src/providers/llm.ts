@@ -80,6 +80,13 @@ type Call = { url: string; headers: Record<string, string>; body: Record<string,
 
 type Ask = { system?: string; user: string; image?: { base64: string; mimeType: string }; json: boolean; temperature: number };
 
+// Models on these hosts think at length before every reply, which takes longer than a run can wait. Each host has its own switch.
+function hostSettings(baseUrl = ""): Record<string, unknown> {
+  if (baseUrl.startsWith("https://api.z.ai/")) return { thinking: { type: "disabled" } };
+  if (baseUrl.startsWith("https://integrate.api.nvidia.com/")) return { chat_template_kwargs: { enable_thinking: false } };
+  return {};
+}
+
 function build(creds: Creds, a: Ask): Call {
   const p = providerOf(creds.provider)!;
   const model = creds.model || p.defaultModel;
@@ -106,8 +113,7 @@ function build(creds: Creds, a: Ask): Call {
       temperature: a.temperature,
       messages: [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content }],
       ...(a.json ? { response_format: { type: "json_object" } } : {}),
-      // Z.ai's models think at length before every reply, which takes longer than a run can wait.
-      ...(creds.baseUrl?.startsWith("https://api.z.ai/") ? { thinking: { type: "disabled" } } : {}),
+      ...hostSettings(creds.baseUrl),
     },
     pick: (j) => (j as { choices?: { message?: { content?: string } }[] })?.choices?.[0]?.message?.content || "",
   };

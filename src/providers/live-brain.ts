@@ -56,19 +56,21 @@ Hard rules:
   },
 
   officerReview(pack, c, o, draft) {
-    const after = { ...c.application };
-    for (const ch of draft.changes) after[ch.field] = ch.to;
+    const corrected = new Map(draft.changes.map((ch) => [ch.field, ch.to]));
+    const fields = [...new Set([...Object.keys(c.application), ...corrected.keys()])].map((k) =>
+      corrected.has(k) ? `- ${k}: ${corrected.get(k)} (CORRECTED in this response; as first filed: ${c.application[k] ?? "blank"})` : `- ${k}: ${c.application[k]}`,
+    );
     const docs = c.documents.filter((d) => draft.attach.includes(d.id));
     return askJSON<Verdict>(
       `You are a strict but fair ${pack.officer} reviewing an applicant's response to ONE query you raised.
 Reject if the response leaves any part of your query unanswered, contradicts the attached documents, relies on a document that is not attached, or misstates a rule. Check every name, number and address yourself.
 You may only apply the rules below and your original query. Do not invent new requirements, and do not raise matters outside this query.
+A field marked CORRECTED was wrong when filed and this response fixes it. That is a valid answer to a mismatch, so do not reject because the first filing was wrong.
+Judge only what the words of your query ask about. For example, if it asks about an address, do not reject over whose name a document is in, and if it asks about a name, do not reject over an address. Your other queries are answered separately. If this response settles this query, accept it.
 Return JSON: {"verdict":"accept"|"reject","reason":"one or two sentences, in an officer's voice; if rejecting, say exactly what is missing"}.
 
 RULES:\n${pack.rules.map((r) => `[${r.id}] ${r.text}`).join("\n")}`,
-      `YOUR QUERY: "${o.quote}"\n\nAPPLICATION AFTER THE APPLICANT'S CORRECTIONS:\n${Object.entries(after)
-        .map(([k, v]) => `- ${k}: ${v}`)
-        .join("\n")}\n\nAPPLICANT'S RESPONSE:\n${draft.reply}\n\nATTACHED DOCUMENTS:\n${docs.map((d) => `--- ${d.title} (${d.id})\n${d.text}`).join("\n") || "(none attached)"}`,
+      `YOUR QUERY: "${o.quote}"\n\nAPPLICATION, WITH THE CORRECTIONS THIS RESPONSE MAKES:\n${fields.join("\n")}\n\nAPPLICANT'S RESPONSE:\n${draft.reply}\n\nATTACHED DOCUMENTS:\n${docs.map((d) => `--- ${d.title} (${d.id})\n${d.text}`).join("\n") || "(none attached)"}`,
       0,
     );
   },
