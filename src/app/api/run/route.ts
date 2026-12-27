@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   if (mode !== "live" && !hasBackup) return bad(503, "This case needs the live model, and no API key is configured on the server.");
   const quota = (live && !canSwitch ? liveLimit : replayLimit).take(clientKey(request));
   if (!quota.ok) return bad(429, `Too many runs from this address. Try again in ${quota.retryAfter} seconds.`, { "retry-after": String(quota.retryAfter) });
-  const brain = live ? liveBrainWith(creds!, canSwitch ? { attempts: 2, timeoutMs: 25_000 } : undefined) : backupBrain();
+  const brain = live ? liveBrainWith(creds!, canSwitch ? { attempts: 2, timeoutMs: 35_000 } : undefined) : backupBrain();
   const busy = `The live model is busy, so this is ${backup === "replay" ? "the saved run of this case" : "the simulated agent"}. To use a live model, connect your own key at the top.`;
 
   const enc = new TextEncoder();

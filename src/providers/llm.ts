@@ -106,6 +106,8 @@ function build(creds: Creds, a: Ask): Call {
       temperature: a.temperature,
       messages: [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content }],
       ...(a.json ? { response_format: { type: "json_object" } } : {}),
+      // Z.ai's models think at length before every reply, which takes longer than a run can wait.
+      ...(creds.baseUrl?.startsWith("https://api.z.ai/") ? { thinking: { type: "disabled" } } : {}),
     },
     pick: (j) => (j as { choices?: { message?: { content?: string } }[] })?.choices?.[0]?.message?.content || "",
   };
@@ -118,7 +120,7 @@ export type Limits = { attempts?: number; timeoutMs?: number };
 async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T, limits: Limits = {}): Promise<T> {
   if (!creds.next) return generateWith(creds, ask, accept, limits);
   try {
-    return await generateWith(creds, ask, accept, { attempts: 2, timeoutMs: 30_000, ...limits });
+    return await generateWith(creds, ask, accept, { attempts: 2, timeoutMs: 40_000, ...limits });
   } catch (err) {
     console.warn("[llm] trying the next model:", scrub(err instanceof Error ? err.message : String(err), creds));
     return generate(creds.next, ask, accept, limits);
@@ -127,7 +129,7 @@ async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T, 
 
 async function generateWith<T>(creds: Creds, ask: Ask, accept: (text: string) => T, limits: Limits): Promise<T> {
   const attempts = limits.attempts ?? 3;
-  const timeoutMs = limits.timeoutMs ?? 60_000;
+  const timeoutMs = limits.timeoutMs ?? 70_000;
   const p = providerOf(creds.provider);
   if (!p) throw new Error("Unknown model provider.");
   const call = build(creds, ask);

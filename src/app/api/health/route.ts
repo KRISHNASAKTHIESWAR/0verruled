@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   if (!quota.ok) return Response.json({ ...base, error: `Too many checks. Try again in ${quota.retryAfter} seconds.` }, { status: 429 });
   const started = Date.now();
   try {
-    await askJSON<{ ok: boolean }>(creds, "Reply with JSON only.", 'Return exactly {"ok":true}', 0, { attempts: 1, timeoutMs: 45_000 });
+    await askJSON<{ ok: boolean }>(creds, "Reply with JSON only.", 'Return exactly {"ok":true}', 0, { attempts: 1, timeoutMs: 55_000 });
     return Response.json({ ...base, ok: true, ms: Date.now() - started }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     const text = scrub(err instanceof Error ? err.message : String(err), creds);

@@ -169,6 +169,17 @@ describe("a provider added later through the environment", () => {
     await askJSON(serverCreds()!, "s", "u");
     expect((spy.mock.calls[0] as unknown as [string])[0]).toBe("http://localhost:11434/v1/chat/completions");
   });
+  it("turns off long thinking for Z.ai, and sends that setting to nobody else", async () => {
+    const spy = vi.fn(async () => Response.json({ choices: [{ message: { content: "{}" } }] }));
+    vi.stubGlobal("fetch", spy);
+    vi.stubEnv("LLM_MODEL", "glm-4.5-flash");
+    for (const url of ["https://api.z.ai/api/paas/v4", "http://localhost:11434/v1"]) {
+      vi.stubEnv("LLM_BASE_URL", url);
+      await askJSON(serverCreds()!, "s", "u");
+    }
+    const bodies = spy.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string));
+    expect(bodies.map((b) => b.thinking)).toEqual([{ type: "disabled" }, undefined]);
+  });
   it("ignores half-filled settings", () => {
     vi.stubEnv("LLM_PROVIDER", "groq");
     expect(serverCreds()).toBeNull();
