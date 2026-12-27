@@ -23,13 +23,13 @@ export function LetterDraft({ letter }: { letter: Letter }) {
   const btn = "rounded-md border border-stone-400 bg-white px-3 py-1.5 text-xs font-medium text-stone-900 hover:bg-stone-100";
   return (
     <div className="mt-3 rounded-lg border border-stone-300 bg-white p-3 text-stone-900">
-      <button type="button" onClick={() => setOpen((x) => !x)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
+      <button type="button" onClick={() => setOpen((x) => !x)} aria-expanded={open} className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left">
         <span className="font-semibold">The agent drafted this letter for {letter.signer} to sign</span>
         <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">Draft · not signed</span>
       </button>
       {open && (
         <>
-          <pre data-t="letter" className="mt-3 whitespace-pre-wrap rounded border border-stone-200 bg-[#fdfcf7] p-5 font-serif text-[15px] leading-relaxed shadow-inner">
+          <pre data-t="letter" className="mt-3 whitespace-pre-wrap rounded border border-stone-200 bg-[#fdfcf7] p-3 sm:p-5 font-serif text-[15px] leading-relaxed shadow-inner">
             {letter.text}
           </pre>
           <div className="mt-3 flex flex-wrap gap-2">

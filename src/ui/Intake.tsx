@@ -84,7 +84,7 @@ export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<str
 
   return (
     <form
-      className="rounded-xl border-2 border-stone-900 bg-white p-6"
+      className="rounded-xl border-2 border-stone-900 bg-white p-4 sm:p-6"
       onSubmit={(e) => {
         e.preventDefault();
         const built = buildCaseFile(form);
@@ -92,12 +92,12 @@ export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<str
         else setError(built.error);
       }}
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:gap-4">
         <div>
           <h2 className="font-serif text-2xl font-black">Use my own notice</h2>
           <p className="mt-1 text-sm text-stone-600">Paste the notice, or upload a photo of it. Photos are sent to the model to be read and are not stored by this app.</p>
         </div>
-        <button type="button" onClick={p.onCancel} className="text-sm text-stone-500 underline hover:text-stone-900">
+        <button type="button" onClick={p.onCancel} className="shrink-0 text-sm text-stone-500 underline hover:text-stone-900">
           Back to the sample cases
         </button>
       </div>
@@ -132,7 +132,7 @@ export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<str
         </div>
 
         <div>
-          <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <p className={label}>The officer&apos;s notice</p>
             {upload({ slot: "notice", kind: "notice", put: (text) => set({ notice: text.slice(0, 4000) }) })}
           </div>
@@ -152,7 +152,7 @@ export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<str
           <p className="text-sm text-stone-600">Add the fields the notice talks about, exactly as you filled them in.</p>
           <div className="mt-2 space-y-2">
             {form.fields.map((f, i) => (
-              <div key={i} className="flex gap-2">
+              <div key={i} className="flex flex-col gap-2 sm:flex-row">
                 <input value={f.key} onChange={(e) => setField(i, { key: e.target.value })} maxLength={80} placeholder="Field, such as Premises address" className={box} />
                 <input value={f.value} onChange={(e) => setField(i, { value: e.target.value })} maxLength={300} placeholder="What you entered" className={box} />
               </div>
@@ -172,7 +172,7 @@ export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<str
             {form.documents.map((d, i) => (
               <div key={i} className="rounded-lg border border-stone-200 bg-stone-50 p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <input value={d.title} onChange={(e) => setDoc(i, { title: e.target.value })} maxLength={120} placeholder="Title, such as Electricity bill" className={`min-w-0 flex-1 ${box}`} />
+                  <input value={d.title} onChange={(e) => setDoc(i, { title: e.target.value })} maxLength={120} placeholder="Title, such as Electricity bill" className={`min-w-0 basis-full sm:flex-1 sm:basis-0 ${box}`} />
                   {upload({ slot: `doc${i}`, kind: "document", put: (text) => setDoc(i, { text: text.slice(0, 6000) }) })}
                 </div>
                 <textarea value={d.text} onChange={(e) => setDoc(i, { text: e.target.value })} maxLength={6000} rows={3} placeholder="Paste what the document says" className={`mt-2 ${box}`} />

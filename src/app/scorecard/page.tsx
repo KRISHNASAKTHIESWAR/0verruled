@@ -32,15 +32,15 @@ export default function ScorecardPage() {
   const packName = (id: string) => card.cases.find((c) => c.packId === id)?.packName ?? id;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 pb-24">
+    <main className="mx-auto w-full max-w-5xl px-4 sm:px-5 pb-24">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-stone-900 py-6">
         <div>
-          <h1 className="font-serif text-5xl font-black tracking-tight">
+          <h1 className="font-serif text-4xl font-black sm:text-5xl tracking-tight">
             Scorecard<span className="text-red-700">.</span>
           </h1>
           <p className="mt-1 text-stone-600">Every sample case run to the end, and every guard rail attacked, with the results as measured.</p>
         </div>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className={`rounded-full px-3 py-1 font-medium ${saved ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>{saved ? "Measured on saved runs" : "Measured on the live model"}</span>
           <Link href="/" className="rounded-full border border-stone-400 px-3 py-1 hover:bg-stone-200">
             Back to the app
@@ -113,7 +113,7 @@ export default function ScorecardPage() {
           <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">{area}</h3>
           <div className="mt-2 overflow-x-auto rounded-lg border border-stone-300 bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
+              <thead className="hidden border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500 sm:table-header-group">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Pack</th>
                   <th className="px-3 py-2 font-semibold">What goes wrong</th>
@@ -126,12 +126,12 @@ export default function ScorecardPage() {
                 {card.guards
                   .filter((g) => g.area === area)
                   .map((g) => (
-                    <tr key={g.id}>
-                      <td className="whitespace-nowrap px-3 py-2 text-stone-500">{packName(g.packId)}</td>
-                      <td className="px-3 py-2 font-medium">{g.attack}</td>
-                      <td className="px-3 py-2 text-stone-700">{g.expect}</td>
-                      <td className="max-w-xs px-3 py-2 text-stone-600">{g.got.length > 160 ? `${g.got.slice(0, 160)}…` : g.got}</td>
-                      <td className="px-3 py-2">
+                    <tr key={g.id} className="block py-2 sm:table-row sm:py-0">
+                      <td className="block px-3 py-1 text-stone-500 sm:table-cell sm:whitespace-nowrap sm:py-2">{packName(g.packId)}</td>
+                      <td className="block px-3 py-1 font-medium sm:table-cell sm:py-2">{g.attack}</td>
+                      <td className="block px-3 py-1 text-stone-700 sm:table-cell sm:py-2"><span className="text-stone-500 sm:hidden">Must: </span>{g.expect}</td>
+                      <td className="block break-words px-3 py-1 text-stone-600 sm:table-cell sm:max-w-xs sm:py-2"><span className="text-stone-500 sm:hidden">Did: </span>{g.got.length > 160 ? `${g.got.slice(0, 160)}…` : g.got}</td>
+                      <td className="block px-3 py-1 sm:table-cell sm:py-2">
                         <Mark ok={g.pass} />
                       </td>
                     </tr>

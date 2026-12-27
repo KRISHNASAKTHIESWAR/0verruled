@@ -217,15 +217,15 @@ export default function Home() {
   if (!c) return <main className="p-10 text-stone-500">Loading…</main>;
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-5 pb-24">
+    <main className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-5">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-stone-900 py-6">
         <div>
-          <h1 className="font-serif text-5xl font-black tracking-tight">
+          <h1 className="font-serif text-4xl font-black tracking-tight sm:text-5xl">
             Overruled<span className="text-red-700">.</span>
           </h1>
           <p className="mt-1 text-stone-600">Your application came back with objections. The agent answers every one, and an officer agent tries to reject each answer first.</p>
         </div>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           {providers.length > 0 && <KeyBox providers={providers} value={ownKey} onChange={setOwnKey} serverHasKey={serverLive} />}
           <a href="/scorecard" className="text-stone-600 underline hover:text-stone-900">
             Scorecard
@@ -244,11 +244,11 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[340px_1fr]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
         {/* Case file */}
-        <aside className={`space-y-5 ${own ? "[&>section]:hidden" : ""}`}>
+        <aside className={`contents lg:block lg:space-y-5 ${own ? "[&>section]:hidden" : ""}`}>
           {cases.length > 1 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="order-1 flex flex-wrap gap-2">
               {cases.map((x) => (
                 <button key={x.id} onClick={() => pick(x)} disabled={running} className={`rounded-md border px-3 py-1.5 text-sm ${x.id === c.id && !own ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 hover:bg-stone-200"}`}>
                   {x.title}
@@ -259,7 +259,7 @@ export default function Home() {
               </button>
             </div>
           )}
-          <section className="rounded-lg border border-stone-300 bg-white p-4">
+          <section className="order-2 rounded-lg border border-stone-300 bg-white p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{isOwnCase(c) ? "Your notice" : "Sample case · fictional"}{pack ? ` · ${pack.name}` : ""}</p>
             <h2 className="mt-1 text-lg font-bold">{c.title}</h2>
             <p className="text-sm text-stone-600">{c.blurb}</p>
@@ -268,12 +268,12 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="rounded-lg border-l-4 border-red-700 bg-red-50 p-4">
+          <section className="order-3 rounded-lg border-l-4 border-red-700 bg-red-50 p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-red-800">Officer&apos;s notice</p>
             <p className="mt-2 font-serif text-[15px] leading-relaxed text-stone-800">{c.notice}</p>
           </section>
 
-          <section className="rounded-lg border border-stone-300 bg-white p-4">
+          <section className="order-5 rounded-lg border border-stone-300 bg-white p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Application</p>
             <dl className="mt-2 space-y-2 text-sm">
               {Object.entries(c.application).map(([k, v]) => (
@@ -293,7 +293,7 @@ export default function Home() {
             </dl>
           </section>
 
-          <section className="rounded-lg border border-stone-300 bg-white p-4">
+          <section className="order-6 rounded-lg border border-stone-300 bg-white p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Documents</p>
             <ul className="mt-2 space-y-1 text-sm">
               {c.documents.map((d) => (
@@ -309,7 +309,7 @@ export default function Home() {
         </aside>
 
         {/* Duel */}
-        <section>
+        <section className="order-4 min-w-0">
           {own ? (
             <Intake live={hasLive} photo={canPhoto} headers={keyHeaders(ownKey)} sim={hasSim} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
           ) : objections.length === 0 ? (
@@ -338,12 +338,12 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <p className="text-sm text-stone-600">
                   <b className="text-stone-900">{resolved.length}</b> of {objections.length} objections answered
                   {running && note && <span className="ml-3 animate-pulse text-stone-500">{note}…</span>}
                 </p>
-                <button onClick={() => start(false, mode === "sim")} disabled={running} className="text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
+                <button onClick={() => start(false, mode === "sim")} disabled={running} className="shrink-0 text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
                   Start over
                 </button>
               </div>
@@ -372,7 +372,7 @@ export default function Home() {
           )}
 
           {settled && !running && !own && handedOver.length > 0 && (
-            <div className="mt-10 rounded-xl border-2 border-stone-900 bg-white p-6">
+            <div className="mt-10 rounded-xl border-2 border-stone-900 bg-white p-4 sm:p-6">
               <h2 className="text-2xl font-bold">
                 {resolved.length} of {objections.length} answered. {handedOver.length === 1 ? "One needs" : `${handedOver.length} need`} a person.
               </h2>
@@ -425,7 +425,7 @@ function Card(p: {
 
   return (
     <article className={`rounded-xl border bg-white shadow-sm ${status === "resolved" ? "border-emerald-500" : "border-stone-300"}`}>
-      <div className="flex items-start justify-between gap-4 border-b border-stone-200 p-4">
+      <div className="flex flex-col-reverse items-start justify-between gap-2 border-b border-stone-200 p-4 sm:flex-row sm:gap-4">
         <div>
           <h3 className="font-bold">
             <span className="mr-2 text-stone-400">{o.id}</span>
@@ -445,13 +445,13 @@ function Card(p: {
           {items.map((it, i) => {
             if (it.k === "step")
               return (
-                <div key={i} className="max-w-[85%] text-sm">
+                <div key={i} className="sm:max-w-[85%] text-sm">
                   <p className="text-stone-700"><Cited text={it.thought} rules={p.rules} /></p>
                   <ul className="mt-1.5 space-y-1">
                     {it.actions.map((a, j) => (
                       <li key={j}>
                         <details className="rounded border border-stone-200 bg-stone-50 px-2 py-1">
-                          <summary className="cursor-pointer text-stone-600">
+                          <summary className="cursor-pointer break-words text-stone-600">
                             <span className="font-medium text-stone-900">{TOOL_LABEL[a.tool] || a.tool}</span> {Object.values(a.args).join(" · ")}
                             {a.result.startsWith("MISMATCH") && <b className="ml-2 text-red-700">words missing</b>}
                             {a.result.startsWith("MATCH") && <b className="ml-2 text-emerald-700">all words found</b>}
@@ -465,7 +465,7 @@ function Card(p: {
               );
             if (it.k === "question")
               return (
-                <div key={i} className="max-w-[85%] rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
+                <div key={i} className="sm:max-w-[85%] rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
                   <p className="text-xs font-semibold uppercase text-blue-800">Agent asks the owner</p>
                   <p className="mt-1">{it.question}</p>
                   {it.letter && <LetterDraft letter={it.letter} />}
@@ -473,14 +473,14 @@ function Card(p: {
               );
             if (it.k === "answer")
               return (
-                <div key={i} className="max-w-[85%] rounded-lg bg-stone-100 p-3 text-sm">
+                <div key={i} className="sm:max-w-[85%] rounded-lg bg-stone-100 p-3 text-sm">
                   <p className="text-xs font-semibold uppercase text-stone-500">{p.c.owner}</p>
                   <p className="mt-1">{it.answer}</p>
                 </div>
               );
             if (it.k === "draft")
               return (
-                <div key={i} className="max-w-[85%]">
+                <div key={i} className="sm:max-w-[85%]">
                   <p className="mb-1 text-sm text-stone-700"><Cited text={it.thought} rules={p.rules} /></p>
                   <div className="rounded-lg border border-stone-900 p-3 text-sm">
                     <p className="text-xs font-semibold uppercase text-stone-500">Reply, round {it.round}</p>
@@ -491,7 +491,7 @@ function Card(p: {
               );
             const ok = it.verdict.verdict === "accept";
             return (
-              <div key={i} className={`ml-auto max-w-[85%] rounded-lg p-3 text-sm ${ok ? "bg-emerald-50 text-emerald-950" : "bg-red-700 text-white"}`}>
+              <div key={i} className={`ml-auto max-w-[94%] sm:max-w-[85%] rounded-lg p-3 text-sm ${ok ? "bg-emerald-50 text-emerald-950" : "bg-red-700 text-white"}`}>
                 <p className="text-xs font-bold uppercase tracking-wide">
                   {it.by === "human" ? "You, as the officer" : it.by === "rules" ? "Rule check" : p.sim ? "Officer checklist · simulated" : "Officer agent"} · {ok ? "Accepted" : "Objection"}
                 </p>
@@ -514,23 +514,25 @@ function Card(p: {
               className="flex flex-wrap gap-2 pt-1"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (text.trim()) p.onAnswer(o, q, text.trim());
+                if (!text.trim() || p.running) return; // a second run alongside the first would answer the rest twice
+                p.onAnswer(o, q, text.trim());
                 setText("");
               }}
             >
               {hint && (
-                <button type="button" onClick={() => p.onAnswer(o, q, hint.answer, hint)} className="w-full rounded-lg border border-blue-300 bg-white p-2 text-left text-sm hover:bg-blue-50">
+                <button type="button" disabled={p.running} onClick={() => p.onAnswer(o, q, hint.answer, hint)} className="w-full rounded-lg border border-blue-300 bg-white p-2 text-left text-sm hover:bg-blue-50 disabled:opacity-50">
                   <span className="text-xs font-semibold uppercase text-blue-800">Answer as {p.c.owner}{hint.addDoc ? " and upload the letter" : ""}:</span> {hint.answer}
                 </button>
               )}
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your own answer" className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-              <button className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Send</button>
+              <button disabled={p.running} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">Send</button>
+              {p.running && <p className="w-full text-xs text-stone-500">You can answer as soon as the agent finishes the other objections.</p>}
             </form>
           )}
 
           {status === "resolved" && p.canObject && (
             <form
-              className="flex gap-2 border-t border-dashed border-stone-300 pt-3"
+              className="flex flex-wrap gap-2 border-t border-dashed border-stone-300 pt-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (obj.trim() && !p.running) p.onObject(o, obj.trim());
@@ -562,10 +564,10 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
     .map((id) => p.rules.find((r) => r.id === id))
     .filter((r): r is RuleInfo => !!r);
   return (
-    <div className="relative mt-10 overflow-hidden rounded-xl border-2 border-stone-900 bg-white p-6">
-      <div className="pointer-events-none absolute right-6 top-5 rotate-[-8deg] rounded border-4 border-red-700 px-4 py-1 font-serif text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
-      <h2 className="pr-56 text-2xl font-bold">Reply pack, ready for {p.portal}</h2>
-      <p className="mt-1 max-w-xl pr-56 text-sm text-stone-600">
+    <div className="relative mt-10 overflow-hidden rounded-xl border-2 border-stone-900 bg-white p-4 sm:p-6">
+      <div className="pointer-events-none mb-4 ml-1 mt-2 w-fit rotate-[-4deg] rounded border-4 border-red-700 px-3 py-1 font-serif text-xl sm:absolute sm:right-6 sm:top-5 sm:m-0 sm:rotate-[-8deg] sm:px-4 sm:text-3xl font-black uppercase tracking-widest text-red-700 opacity-80">Overruled</div>
+      <h2 className="text-2xl font-bold sm:pr-56">Reply pack, ready for {p.portal}</h2>
+      <p className="mt-1 max-w-xl text-sm sm:pr-56 text-stone-600">
         {p.sim ? "Every objection passed the simulated officer checklist." : "Every objection survived the officer agent."} {p.c.owner} reviews this and submits it personally, with {p.left} {p.unit} to spare.
       </p>
       {Object.keys(p.corrected).length > 0 && (
@@ -580,7 +582,7 @@ function Pack(p: { c: CaseFile; objections: Objection[]; resolved: Resolved[]; c
           </ul>
         </div>
       )}
-      <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-stone-300 p-4 font-sans text-sm leading-relaxed">{text}</pre>
+      <pre className="mt-4 whitespace-pre-wrap break-words rounded-lg border border-stone-300 p-3 font-sans sm:p-4 text-sm leading-relaxed">{text}</pre>
       {relied.length > 0 && (
         <details className="mt-4 rounded-lg border border-stone-300 p-3 text-sm">
           <summary className="cursor-pointer font-semibold">
