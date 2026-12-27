@@ -4,7 +4,7 @@ import { runRequestSchema } from "@/core/schema";
 import type { Ev } from "@/core/types";
 import { getPack } from "@/packs";
 import { liveBrainWith } from "@/providers/live-brain";
-import { credsFrom, scrub } from "@/providers/llm";
+import { credsFrom, explain, scrub } from "@/providers/llm";
 import { replayBrain } from "@/providers/replay-brain";
 import { simBrain } from "@/providers/sim-brain";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         const raw = err instanceof Error ? err.message : String(err);
         const text = creds ? scrub(raw, creds) : raw; // a key must never reach the log or the page
         console.error("[run] failed:", text);
-        emit({ type: "error", text });
+        emit({ type: "error", text: mode === "live" ? `${explain(text)} (${text.slice(0, 160)})` : text });
       }
       ctrl.close();
     },

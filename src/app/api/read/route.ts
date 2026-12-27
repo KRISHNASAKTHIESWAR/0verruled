@@ -1,5 +1,5 @@
 import { readInstruction, readRequestSchema } from "@/core/intake";
-import { credsFrom, providerOf, readImage, scrub } from "@/providers/llm";
+import { credsFrom, explain, providerOf, readImage, scrub } from "@/providers/llm";
 
 export const maxDuration = 60;
 
@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     const text = await readImage(creds, parsed.data.image, parsed.data.mimeType, readInstruction(parsed.data.kind));
     return Response.json({ text }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
-    console.error("[read] failed:", scrub(err instanceof Error ? err.message : String(err), creds));
-    return bad(502, "The model could not read this photo. Try a clearer photo, or paste the text instead.");
+    const text = scrub(err instanceof Error ? err.message : String(err), creds);
+    console.error("[read] failed:", text);
+    return bad(502, `The photo could not be read. ${explain(text)} You can paste the text instead.`);
   }
 }
