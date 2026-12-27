@@ -105,7 +105,7 @@ pnpm dev
 |---|---|
 | `LLM_PROVIDER` and `LLM_API_KEY` | `groq`, `cerebras`, `openrouter`, `mistral` or `gemini`. `LLM_MODEL` is optional. |
 | `LLM_BASE_URL` and `LLM_MODEL` | Any other service with a chat-completions address, including a model you host yourself with Ollama. |
-| nothing, on Vercel | The app tries an open-weight model, GPT-OSS 120B, through Vercel's AI Gateway and its free monthly credit. |
+| nothing, on Vercel | The app tries an open-weight model, GPT-OSS 120B, through Vercel's AI Gateway. Its free credit needs a payment card on the Vercel account. |
 
 If the server's model is busy or out of quota, the app switches to the saved run or the simulated agent by itself and says so on the page.
 
@@ -134,7 +134,7 @@ Anyone using the app can press **Connect your own key** and run the agent on a l
 - **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
 - **The simulated agent does not understand language.** It matches wording against a fixed list of objection kinds and reads values from documents written in a few fixed formats. A real notice phrased differently will often come back "not recognised" and be handed to a person. Its officer checklist is written from the same list, so it passing a reply shows little; it is there so the app can be used end to end without a model.
 - **The default model names are untested for four providers.** Only Gemini has been sent real requests. If a default model name has changed, type the current one in the Model box.
-- **Live runs depend on the model provider.** On the deployed app, Gemini's free tier split the sample notice into the right three objections and then ran out of quota, so no full live run has finished there yet. When that happens the app switches to the saved run and says so.
+- **Live runs depend on the model provider.** On 27 December 2026 the sample pickle case finished fully live on the deployed app, on the open-source model Qwen4 35B: 3 of 3 objections accepted in 61 seconds. That is one run, not an average. The free tier allows about 40 requests a minute, so several visitors at once can use it up. When that happens the app switches to the saved run and says so.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.
 - **The Hindi text has not been reviewed by a native speaker.**
