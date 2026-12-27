@@ -10,3 +10,24 @@ body {
   background: #f5f3ee;
   color: #1c1917;
 }
+
+/* Phones: iOS zooms the page when a field with text under 16px is focused. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Touch screens: controls big enough for a thumb. Citation chips sit inside sentences, so they keep their size. */
+@media (pointer: coarse) {
+  button:not([title="Show this rule"]),
+  select,
+  summary {
+    min-height: 40px;
+  }
+  summary {
+    padding-block: 8px;
+  }
+}

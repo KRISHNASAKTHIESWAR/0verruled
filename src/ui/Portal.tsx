@@ -97,7 +97,7 @@ export function Portal(p: { c: CaseFile; objections: Objection[]; resolved: Reso
           <p className="text-sm text-stone-600">The agent fills in the portal on screen, checks its own work, and stops before Submit.</p>
         </div>
         {phase === "idle" && (
-          <button onClick={fill} className="rounded-lg bg-red-700 px-6 py-2.5 font-bold text-white shadow hover:bg-red-800">
+          <button onClick={fill} className="w-full rounded-lg bg-red-700 px-6 py-2.5 font-bold sm:w-auto text-white shadow hover:bg-red-800">
             Let the agent fill it in
           </button>
         )}
@@ -114,13 +114,13 @@ export function Portal(p: { c: CaseFile; objections: Objection[]; resolved: Reso
           <span className="h-3 w-3 rounded-full bg-stone-400" />
           <span className="h-3 w-3 rounded-full bg-stone-400" />
           <span className="h-3 w-3 rounded-full bg-stone-400" />
-          <span className="ml-3 flex-1 truncate rounded bg-white px-3 py-1 font-mono text-xs text-stone-500">practice-portal.0verruled.app/applications/reverted</span>
+          <span className="ml-3 min-w-0 flex-1 truncate rounded bg-white px-3 py-1 font-mono text-xs text-stone-500">practice-portal.0verruled.app/applications/reverted</span>
         </div>
         <div className="bg-amber-100 px-4 py-1.5 text-center text-xs font-semibold text-amber-900">
           Practice portal. This is not the real {p.portal}, and nothing here is sent to any government system.
         </div>
 
-        <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <div>
             <h3 className="mb-2 border-b border-stone-300 pb-1 text-sm font-bold uppercase tracking-wide text-stone-600">Application details</h3>
             <div className="space-y-2.5">
@@ -173,8 +173,8 @@ export function Portal(p: { c: CaseFile; objections: Objection[]; resolved: Reso
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-4 border-t border-stone-300 bg-stone-50 px-5 py-4">
-          <ol className="max-h-28 flex-1 overflow-y-auto text-xs text-stone-600">
+        <div className="flex flex-col gap-4 border-t border-stone-300 bg-stone-50 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
+          <ol className="max-h-28 overflow-y-auto sm:flex-1 text-xs text-stone-600">
             {log.length === 0 && <li className="text-stone-400">The agent&apos;s actions will be listed here.</li>}
             {log.map((l, i) => (
               <li key={i}>
@@ -183,7 +183,7 @@ export function Portal(p: { c: CaseFile; objections: Objection[]; resolved: Reso
               </li>
             ))}
           </ol>
-          <div className="text-right">
+          <div className="text-center sm:text-right">
             {phase === "checked" && problems.length > 0 && (
               <ul className="mb-2 max-w-sm text-left text-xs text-red-700">
                 {problems.map((x) => (
@@ -198,7 +198,7 @@ export function Portal(p: { c: CaseFile; objections: Objection[]; resolved: Reso
                 data-t="submit"
                 disabled={phase !== "checked" || problems.length > 0}
                 onClick={() => setPhase("submitted")}
-                className={`rounded-lg px-6 py-2.5 font-bold text-white ${phase === "checked" && !problems.length ? "bg-emerald-700 hover:bg-emerald-800" : "bg-stone-300"} ${ring("submit")}`}
+                className={`w-full rounded-lg px-6 py-2.5 font-bold text-white sm:w-auto ${phase === "checked" && !problems.length ? "bg-emerald-700 hover:bg-emerald-800" : "bg-stone-300"} ${ring("submit")}`}
               >
                 Submit response
               </button>
