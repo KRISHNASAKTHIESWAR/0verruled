@@ -4,10 +4,11 @@
 
 Built for the Cosmicraft Labs AI Agent Hackathon, December 2026.
 
-| | |
-|---|---|
-| Live app | _add the deployed link here_ |
-| Demo video (under 3 minutes) | _add the video link here_ |
+**Live app: [0verruled.vercel.app](https://0verruled.vercel.app/)**
+
+<!-- Demo video: add the public link here -->
+
+**Try it in a minute:** open the app, press **Answer the officer** on "Sunita's homemade pickles", answer the agent's one question, then press **Let the agent fill it in**.
 
 ![An objection being argued: the agent's reply, the officer agent's rejection, the fixed reply](docs/duel.png)
 
@@ -21,8 +22,7 @@ The people who receive these notices run pickle businesses, grocery shops and re
 
 1. **Reads the notice** and splits it into separate objections, each explained in plain English and Hindi.
 2. **Investigates each objection with tools**: it reads the uploaded documents, looks up the rule, compares the form with the papers, and checks which fields may be corrected.
-3. **Asks the owner** when a paper is missing, instead of assuming it exists.
-   - **Drafts the letter a third person must sign**, such as a landlord's No Objection Certificate or a parent's consent letter, so the owner can copy, print or send it on WhatsApp. The agent never signs or attaches a draft.
+3. **Asks the owner** when a paper is missing, instead of assuming it exists. It also **drafts the letter a third person must sign**, such as a landlord's No Objection Certificate or a parent's consent letter, so the owner can copy, print or send it on WhatsApp. The agent never signs or attaches a draft.
 4. **Drafts a reply** that cites only rules from its rules pack. Each citation opens to the rule's wording and source.
 5. **Faces the officer agent.** A second agent, instructed to find any reason to reject, reviews the draft. A rejected draft goes back to the first agent, for up to three rounds.
 6. **Hands over to a person** when it cannot win honestly. It does not invent a document or a rule to get through.
@@ -34,7 +34,9 @@ The people who receive these notices run pickle businesses, grocery shops and re
 
 - **Two kinds of notice:** food licence queries (FSSAI, answered in FoSCoS) and GST registration notices (FORM GST REG-03).
 - **Four sample cases**, all fictional. One ends with an objection handed to a person because the owner does not have the paper the officer wants.
-- **Bring your own notice:** paste the text or upload a photo, list your form fields and documents, and run the agent on it. With a key the live model answers; without one the simulated agent does, and reading a photo needs the key.
+- **Bring your own notice:** paste the text or upload a photo, list your form fields and documents, and run the agent on it. With a model connected, the live model answers; without one, the simulated agent does. Reading a photo needs a Gemini key.
+- **Bring your own key:** connect a model from your own account, with five providers to choose from.
+- **Play the officer:** type your own objection to an accepted reply and see whether it holds, on the live or simulated agent.
 - **Scorecard** at `/scorecard`: every case run end to end with exact checks, plus a suite of deliberate attacks on the guard rails.
 - **Hindi** explanations of every objection.
 
@@ -45,9 +47,10 @@ flowchart LR
   UI[Page and practice portal] -->|case file| API[/api/run/]
   API --> Loop[Agent loop<br/>src/core]
   Loop --> Brain{Brain}
-  Brain -->|key set| Live[Live model<br/>Gemini]
-  Brain -->|no key| Saved[Saved run]
-  Loop --> Tools[Tools<br/>read, look up, compare, check]
+  Brain -->|model connected| Live[Live model<br/>your key or the server's]
+  Brain -->|no model, sample case| Saved[Saved run]
+  Brain -->|no model, any other notice| Sim[Simulated agent<br/>fixed rules]
+  Loop --> Tools[Tools<br/>read, look up, compare,<br/>check, draft a letter]
   Loop --> RuleCheck[Rule check<br/>plain code]
   Loop --> Officer[Officer agent]
   Tools --> Pack[(Rules pack<br/>src/packs)]
@@ -102,7 +105,8 @@ pnpm dev
 Without a key, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge.
 
 Also without a key, a **simulated agent** answers anything that has no saved run: a notice you paste yourself, an objection you type as the officer, or a sample case when you choose "Run with the simulated agent instead". It is a rule-based stand-in, not a language model. It recognises a fixed list of objection kinds by their wording (`src/packs/<id>/patterns.ts`), follows one of four fixed strategies with the same tools and the same rule check, and hands everything else to a person. Its officer is a fixed checklist. The page marks these runs "Simulated agent · no model".
- With `GEMINI_API_KEY` set, the same loop is driven by the live model, including for your own notice and for objections you type as the officer, and a photo of a notice can be read.
+
+With `GEMINI_API_KEY` set, the same loop is driven by the live model, including for your own notice and for objections you type as the officer, and a photo of a notice can be read.
 
 ```bash
 pnpm check   # lint, type-check and tests
@@ -122,8 +126,8 @@ Anyone using the app can press **Connect your own key** and run the agent on a l
 - **The portal is a practice copy.** Nothing is sent to FoSCoS, the GST portal or any government system.
 - **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
 - **The simulated agent does not understand language.** It matches wording against a fixed list of objection kinds and reads values from documents written in a few fixed formats. A real notice phrased differently will often come back "not recognised" and be handed to a person. Its officer checklist is written from the same list, so it passing a reply shows little; it is there so the app can be used end to end without a model.
-- **Provider model names are defaults I could not test.** The four providers other than Gemini have had no real request sent to them; if a default model name has changed, type the current one in the Model box.
-- **The live model path has had no end-to-end run yet.** That covers live replies, reading a photo of a notice, and a run on a custom notice. The code around them is tested with the model stubbed.
+- **The default model names are untested for four providers.** Only Gemini has been sent real requests. If a default model name has changed, type the current one in the Model box.
+- **No live run has finished end to end yet.** On the deployed app, Gemini split the sample notice into the right three objections, then stopped answering during the first one; reading a photo timed out. The code around the model is tested with the model stubbed. If a live run fails, the page offers the saved run instead.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.
 - **The Hindi text has not been reviewed by a native speaker.**
@@ -135,10 +139,6 @@ Anyone using the app can press **Connect your own key** and run the agent on a l
 - Food Safety and Standards (Licensing and Registration of Food Businesses) Regulations, 2011; the FoSCoS guidance document, Kind of Business eligibility table and licensing FAQs published by FSSAI.
 - Central Goods and Services Tax Rules, 2017, rule 9.
 - CBIC Instruction No. 03/2025-GST, 17 April 2025, on processing registration applications.
-
-## Credit
-
-The idea of an agent that answers a rejected application's corrections comes from **CrossBeam**, which won first place at Anthropic's "Built with Opus 4.6" hackathon by doing this for California building permits. Overruled applies it to Indian licence and tax notices and adds the officer agent that argues back, the practice-portal filing with a read-back check, and the scorecard.
 
 ## Licence
 
