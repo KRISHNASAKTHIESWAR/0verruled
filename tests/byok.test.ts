@@ -44,7 +44,7 @@ describe("the two wire formats", () => {
     expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(init.body as string);
-    expect(body.model).toBe("llama-3.3-70b-versatile");
+    expect(body.model).toBe("openai/gpt-oss-120b");
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual([{ role: "system", content: "sys" }, { role: "user", content: "hello" }]);
   });

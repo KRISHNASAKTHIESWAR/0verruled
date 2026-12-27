@@ -21,9 +21,9 @@ export const PROVIDERS: Provider[] = [
   // Any service that speaks the same format, set by the person running the server with LLM_BASE_URL.
   { id: "custom", name: "Custom model", kind: "chat", baseUrl: "", defaultModel: "", vision: false, keyUrl: "", serverOnly: true },
   { id: "gemini", name: "Google Gemini", kind: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta", defaultModel: "gemini-flash-latest", vision: true, keyUrl: "https://aistudio.google.com/apikey" },
-  { id: "groq", name: "Groq", kind: "chat", baseUrl: "https://api.groq.com/openai/v1", defaultModel: "llama-3.3-70b-versatile", vision: false, keyUrl: "https://console.groq.com/keys" },
-  { id: "cerebras", name: "Cerebras", kind: "chat", baseUrl: "https://api.cerebras.ai/v1", defaultModel: "llama-3.3-70b", vision: false, keyUrl: "https://cloud.cerebras.ai" },
-  { id: "openrouter", name: "OpenRouter", kind: "chat", baseUrl: "https://openrouter.ai/api/v1", defaultModel: "meta-llama/llama-3.3-70b-instruct:free", vision: false, keyUrl: "https://openrouter.ai/keys" },
+  { id: "groq", name: "Groq", kind: "chat", baseUrl: "https://api.groq.com/openai/v1", defaultModel: "openai/gpt-oss-120b", vision: false, keyUrl: "https://console.groq.com/keys" },
+  { id: "cerebras", name: "Cerebras", kind: "chat", baseUrl: "https://api.cerebras.ai/v1", defaultModel: "gpt-oss-120b", vision: false, keyUrl: "https://cloud.cerebras.ai" },
+  { id: "openrouter", name: "OpenRouter", kind: "chat", baseUrl: "https://openrouter.ai/api/v1", defaultModel: "google/gemma-4-31b-it:free", vision: false, keyUrl: "https://openrouter.ai/keys" },
   { id: "mistral", name: "Mistral", kind: "chat", baseUrl: "https://api.mistral.ai/v1", defaultModel: "mistral-small-latest", vision: false, keyUrl: "https://console.mistral.ai/api-keys" },
 ];
 
