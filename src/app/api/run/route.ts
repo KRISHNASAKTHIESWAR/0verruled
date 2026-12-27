@@ -3,8 +3,8 @@ import { clientKey, limiter } from "@/core/limit";
 import { runRequestSchema } from "@/core/schema";
 import type { Ev } from "@/core/types";
 import { getPack } from "@/packs";
-import { hasKey } from "@/providers/gemini";
-import { liveBrain } from "@/providers/live-brain";
+import { liveBrainWith } from "@/providers/live-brain";
+import { credsFrom, scrub } from "@/providers/llm";
 import { replayBrain } from "@/providers/replay-brain";
 import { simBrain } from "@/providers/sim-brain";
 
@@ -32,12 +32,14 @@ export async function POST(request: Request) {
 
   // Live model if there is a key; else the saved run if this case has one; else the rule-based simulated agent.
   const script = pack.scripts[req.caseFile.id];
-  const live = hasKey() && !req.forceReplay && !req.useSim;
+  const { creds, error: credsError } = credsFrom(request);
+  if (credsError) return bad(400, credsError);
+  const live = !!creds && !req.forceReplay && !req.useSim;
   const mode = live ? "live" : script && !req.useSim ? "replay" : "sim";
   if (mode === "sim" && !pack.patterns?.length) return bad(503, "This case needs the live model, and no API key is configured on the server.");
   const quota = (live ? liveLimit : replayLimit).take(clientKey(request));
   if (!quota.ok) return bad(429, `Too many runs from this address. Try again in ${quota.retryAfter} seconds.`, { "retry-after": String(quota.retryAfter) });
-  const brain = mode === "live" ? liveBrain : mode === "replay" ? replayBrain(script) : simBrain();
+  const brain = mode === "live" ? liveBrainWith(creds!) : mode === "replay" ? replayBrain(script) : simBrain();
 
   const enc = new TextEncoder();
   const stream = new ReadableStream({
@@ -47,8 +49,10 @@ export async function POST(request: Request) {
         emit({ type: "mode", mode });
         await run(brain, pack, req, emit);
       } catch (err) {
-        console.error("[run] failed", err);
-        emit({ type: "error", text: err instanceof Error ? err.message : String(err) });
+        const raw = err instanceof Error ? err.message : String(err);
+        const text = creds ? scrub(raw, creds) : raw; // a key must never reach the log or the page
+        console.error("[run] failed:", text);
+        emit({ type: "error", text });
       }
       ctrl.close();
     },

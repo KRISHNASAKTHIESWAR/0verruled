@@ -22,9 +22,9 @@ async function toJpegBase64(file: File): Promise<string> {
   }
 }
 
-async function readPhoto(file: File, kind: Kind): Promise<string> {
+async function readPhoto(file: File, kind: Kind, headers: Record<string, string>): Promise<string> {
   const image = await toJpegBase64(file);
-  const res = await fetch("/api/read", { method: "POST", body: JSON.stringify({ image, mimeType: "image/jpeg", kind }) });
+  const res = await fetch("/api/read", { method: "POST", headers, body: JSON.stringify({ image, mimeType: "image/jpeg", kind }) });
   const j = await res.json().catch(() => null);
   if (!res.ok) throw new Error(j?.error || `The server answered ${res.status}.`);
   return j.text as string;
@@ -33,7 +33,8 @@ async function readPhoto(file: File, kind: Kind): Promise<string> {
 const box = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500";
 const label = "text-xs font-semibold uppercase tracking-wider text-stone-500";
 
-export function Intake(p: { live: boolean; sim?: boolean; packs: PackInfo[]; onStart: (c: CaseFile) => void; onCancel: () => void }) {
+export function Intake(p: { live: boolean; photo?: boolean; headers?: Record<string, string>; sim?: boolean; packs: PackInfo[]; onStart: (c: CaseFile) => void; onCancel: () => void }) {
+  const canPhoto = p.photo ?? p.live;
   const [form, setForm] = useState<IntakeForm>({
     packId: p.packs[0]?.id || "",
     owner: "",
@@ -54,7 +55,7 @@ export function Intake(p: { live: boolean; sim?: boolean; packs: PackInfo[]; onS
     setError("");
     setReading(slot);
     try {
-      put(await readPhoto(file, kind));
+      put(await readPhoto(file, kind, p.headers || {}));
       setFromPhoto((m) => ({ ...m, [slot]: true }));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -63,13 +64,13 @@ export function Intake(p: { live: boolean; sim?: boolean; packs: PackInfo[]; onS
   };
 
   const upload = (u: { slot: string; kind: Kind; put: (text: string) => void }) => (
-    <label className={`inline-block cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 text-sm ${p.live && !reading ? "hover:bg-stone-200" : "cursor-not-allowed opacity-50"}`}>
+    <label className={`inline-block cursor-pointer rounded-md border border-stone-300 px-3 py-1.5 text-sm ${canPhoto && !reading ? "hover:bg-stone-200" : "cursor-not-allowed opacity-50"}`}>
       {reading === u.slot ? "Reading the photo…" : "Upload a photo instead"}
       <input
         type="file"
         accept="image/png,image/jpeg,image/webp"
         className="hidden"
-        disabled={!p.live || !!reading}
+        disabled={!canPhoto || !!reading}
         onChange={(e) => {
           photo(u.slot, u.kind, e.target.files?.[0], u.put);
           e.target.value = "";

@@ -62,7 +62,7 @@ flowchart LR
 | `src/providers` | The model connection, and the three "brains" the loop can use: the live model, a saved run, or the rule-based simulated agent. |
 | `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
 | `src/app`, `src/ui` | The page, the API routes and the components. |
-| `tests` | 156 tests. |
+| `tests` | 167 tests. |
 
 **Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
 
@@ -112,12 +112,17 @@ pnpm build
 
 Every pull request runs lint, type-check, tests and a build in GitHub Actions.
 
+### Bring your own key
+
+Anyone using the app can press **Connect your own key** and run the agent on a live model from their own account: Google Gemini, Groq, Cerebras, OpenRouter or Mistral. The key is kept in that browser only. It is sent with each run to this app's server, which passes it to the provider for that one request and does not store or log it. Reading a photo of a notice is set up for Gemini only. A key set on the server with `GEMINI_API_KEY` still works and is used when a visitor has not connected their own.
+
 ## Honest limits
 
 - **The officer is an AI agent, not a government officer.** Passing it does not mean a real officer will accept the reply. It is a rehearsal that catches weak replies early.
 - **The portal is a practice copy.** Nothing is sent to FoSCoS, the GST portal or any government system.
 - **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
 - **The simulated agent does not understand language.** It matches wording against a fixed list of objection kinds and reads values from documents written in a few fixed formats. A real notice phrased differently will often come back "not recognised" and be handed to a person. Its officer checklist is written from the same list, so it passing a reply shows little; it is there so the app can be used end to end without a model.
+- **Provider model names are defaults I could not test.** The four providers other than Gemini have had no real request sent to them; if a default model name has changed, type the current one in the Model box.
 - **The live model path has had no end-to-end run yet.** That covers live replies, reading a photo of a notice, and a run on a custom notice. The code around them is tested with the model stubbed.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.

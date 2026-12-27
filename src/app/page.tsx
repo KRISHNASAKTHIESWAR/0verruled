@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cited, RuleCard, citedIds, type RuleInfo } from "@/ui/Cited";
 import { Intake } from "@/ui/Intake";
 import { LetterDraft } from "@/ui/Letter";
+import { KeyBox, keyHeaders, loadKey, type OwnKey, type ProviderInfo } from "@/ui/KeyBox";
 import { Portal } from "@/ui/Portal";
 import { isOwnCase } from "@/core/intake";
 import { daysLeft } from "@/core/pack";
@@ -36,7 +37,14 @@ const STEPS = [
 
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
-  const [hasLive, setHasLive] = useState(false);
+  const [serverLive, setServerLive] = useState(false);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [ownKey, setOwnKey] = useState<OwnKey | null>(null);
+  const hasLive = serverLive || !!ownKey;
+  // With the visitor's own key, photos work only if that provider reads images.
+  const canPhoto = ownKey ? !!providers.find((x) => x.id === ownKey.provider)?.vision : serverLive;
+  const keyRef = useRef(ownKey);
+  keyRef.current = ownKey;
   const [hasSim, setHasSim] = useState(false);
   const [packs, setPacks] = useState<{ id: string; name: string; portal: string; replyWindowDays: number; unit: string; rules: RuleInfo[] }[]>([]);
   const [deadlines, setDeadlines] = useState<Record<string, number>>({});
@@ -61,7 +69,9 @@ export default function Home() {
       .then((r) => r.json())
       .then((j) => {
         setCases(j.cases);
-        setHasLive(j.live);
+        setServerLive(j.live);
+        setProviders(j.providers || []);
+        setOwnKey(loadKey());
         setHasSim(!!j.sim);
         setPacks(j.packs);
         setDeadlines(j.deadlines);
@@ -122,7 +132,7 @@ export default function Home() {
       setRunning(true);
       setError("");
       try {
-        const res = await fetch("/api/run", { method: "POST", body: JSON.stringify(body) });
+        const res = await fetch("/api/run", { method: "POST", headers: keyHeaders(keyRef.current), body: JSON.stringify(body) });
         if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error || `The server answered ${res.status}.`);
         const reader = res.body.getReader();
         const dec = new TextDecoder();
@@ -216,6 +226,7 @@ export default function Home() {
           <p className="mt-1 text-stone-600">Your application came back with objections. The agent answers every one, and an officer agent tries to reject each answer first.</p>
         </div>
         <div className="flex items-center gap-3 text-sm">
+          {providers.length > 0 && <KeyBox providers={providers} value={ownKey} onChange={setOwnKey} serverHasKey={serverLive} />}
           <a href="/scorecard" className="text-stone-600 underline hover:text-stone-900">
             Scorecard
           </a>
@@ -300,7 +311,7 @@ export default function Home() {
         {/* Duel */}
         <section>
           {own ? (
-            <Intake live={hasLive} sim={hasSim} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
+            <Intake live={hasLive} photo={canPhoto} headers={keyHeaders(ownKey)} sim={hasSim} packs={packs} onCancel={() => setOwn(false)} onStart={(x) => (pick(x), post({ caseFile: x }))} />
           ) : objections.length === 0 ? (
             <div className="rounded-xl border-2 border-dashed border-stone-300 p-6 text-center sm:p-12">
               <p className="text-lg text-stone-700">
@@ -309,7 +320,7 @@ export default function Home() {
               <button onClick={() => start()} disabled={running} className="mt-6 rounded-lg bg-red-700 px-8 py-3 text-lg font-bold text-white shadow hover:bg-red-800 disabled:opacity-50">
                 {running ? note || "Starting…" : "Answer the officer"}
               </button>
-              {!hasLive && <p className="mt-3 text-sm text-stone-500">No API key is set on this server, so this plays a saved run through the real agent loop and tools.</p>}
+              {!hasLive && <p className="mt-3 text-sm text-stone-500">No model is connected, so this plays a saved run through the real agent loop and tools. Connect your own key at the top to run it on a live model.</p>}
               {hasSim && !isOwnCase(c) && (
                 <button onClick={() => start(false, true)} disabled={running} className="mt-2 text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
                   Run with the simulated agent instead
