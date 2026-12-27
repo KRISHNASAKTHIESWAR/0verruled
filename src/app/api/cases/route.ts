@@ -2,11 +2,14 @@ import { connection } from "next/server";
 import { daysLeft } from "@/core/pack";
 import { PACKS } from "@/packs";
 import { hasKey } from "@/providers/gemini";
+import { PROVIDERS } from "@/providers/llm";
 
 export async function GET() {
   await connection(); // read the environment at request time, not build time
   return Response.json({
     live: hasKey(),
+    // Providers a visitor can connect with their own key.
+    providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, defaultModel: p.defaultModel, vision: p.vision, keyUrl: p.keyUrl })),
     // With no key, cases without a saved run are answered by the rule-based simulated agent.
     sim: PACKS.some((p) => p.patterns?.length),
     packs: PACKS.map((p) => ({ id: p.id, name: p.name, portal: p.portal, replyWindowDays: p.replyWindowDays, unit: p.workingDays ? "working days" : "days",
