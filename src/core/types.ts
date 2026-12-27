@@ -54,7 +54,7 @@ export type RunRequest = {
 };
 
 export type Ev =
-  | { type: "mode"; mode: "live" | "replay" | "sim"; note?: string }
+  | { type: "mode"; mode: "live" | "replay" | "sim"; note?: string; restart?: boolean } // restart: the live model failed, so drop what it sent so far
   | { type: "status"; text: string }
   | { type: "objections"; items: Objection[] }
   | { type: "step"; objectionId: string; thought: string; actions: ToolResult[] }

@@ -2,8 +2,6 @@
 
 **Your application came back with objections. An agent answers every one, and a second agent, playing the officer, tries to reject each answer before you send it.**
 
-Built for the Cosmicraft Labs AI Agent Hackathon, December 2026.
-
 **Live app: [0verruled.vercel.app](https://0verruled.vercel.app/)**
 
 <!-- Demo video: add the public link here -->
@@ -47,7 +45,7 @@ flowchart LR
   UI[Page and practice portal] -->|case file| API[/api/run/]
   API --> Loop[Agent loop<br/>src/core]
   Loop --> Brain{Brain}
-  Brain -->|model connected| Live[Live model<br/>your key or the server's]
+  Brain -->|model connected| Live[Live model<br/>open model, or your own key]
   Brain -->|no model, sample case| Saved[Saved run]
   Brain -->|no model, any other notice| Sim[Simulated agent<br/>fixed rules]
   Loop --> Tools[Tools<br/>read, look up, compare,<br/>check, draft a letter]
@@ -65,7 +63,7 @@ flowchart LR
 | `src/providers` | The model connection, and the three "brains" the loop can use: the live model, a saved run, or the rule-based simulated agent. |
 | `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
 | `src/app`, `src/ui` | The page, the API routes and the components. |
-| `tests` | 169 tests. |
+| `tests` | 177 tests. |
 
 **Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
 
@@ -90,7 +88,7 @@ Run `pnpm eval`, or open `/scorecard`. Latest result, on saved runs:
 | Checks passing | 24 of 24 |
 | Guard rails holding | 42 of 42 |
 
-Read these numbers for what they are. They show that the loop, the tools, the rule check and the filing check behave as designed. **They are not a measurement of the live model.** The 42 guard results are about 23 distinct attacks, most of them run once against each pack. With an API key set, `pnpm eval` runs the same cases on the live model instead.
+Read these numbers for what they are. They show that the loop, the tools, the rule check and the filing check behave as designed. **They are not a measurement of the live model.** The 42 guard results are about 23 distinct attacks, most of them run once against each pack. With a model connected, `pnpm eval` runs the same cases on the live model instead.
 
 ## Run it
 
@@ -98,15 +96,24 @@ Needs Node 22 or newer and pnpm. The scorecard script uses Node's built-in TypeS
 
 ```bash
 pnpm install
-cp .env.example .env.local   # optional: add a Gemini API key for the live model
 pnpm dev
 ```
 
-Without a key, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge.
+**No API key is needed to use the app.** To put it on a live model, add one of these to the environment (Vercel → Settings → Environment Variables, or `.env.local`):
 
-Also without a key, a **simulated agent** answers anything that has no saved run: a notice you paste yourself, an objection you type as the officer, or a sample case when you choose "Run with the simulated agent instead". It is a rule-based stand-in, not a language model. It recognises a fixed list of objection kinds by their wording (`src/packs/<id>/patterns.ts`), follows one of four fixed strategies with the same tools and the same rule check, and hands everything else to a person. Its officer is a fixed checklist. The page marks these runs "Simulated agent · no model".
+| Setting | Use it for |
+|---|---|
+| `LLM_PROVIDER` and `LLM_API_KEY` | `groq`, `cerebras`, `openrouter`, `mistral` or `gemini`. `LLM_MODEL` is optional. |
+| `LLM_BASE_URL` and `LLM_MODEL` | Any other service with a chat-completions address, including a model you host yourself with Ollama. |
+| nothing, on Vercel | The app tries an open-weight model, GPT-OSS 120B, through Vercel's AI Gateway and its free monthly credit. |
 
-With `GEMINI_API_KEY` set, the same loop is driven by the live model, including for your own notice and for objections you type as the officer, and a photo of a notice can be read.
+If the server's model is busy or out of quota, the app switches to the saved run or the simulated agent by itself and says so on the page.
+
+With no model connected, the sample cases play a saved run through the real agent loop and the real tools, and the page says so with a "Saved demo run" badge.
+
+Also with no model connected, a **simulated agent** answers anything that has no saved run: a notice you paste yourself, an objection you type as the officer, or a sample case when you choose "Run with the simulated agent instead". It is a rule-based stand-in, not a language model. It recognises a fixed list of objection kinds by their wording (`src/packs/<id>/patterns.ts`), follows one of four fixed strategies with the same tools and the same rule check, and hands everything else to a person. Its officer is a fixed checklist. The page marks these runs "Simulated agent · no model".
+
+With a model connected, the same loop is driven by it, including for your own notice and for objections you type as the officer. A Gemini key can also read a photo of a notice.
 
 ```bash
 pnpm check   # lint, type-check and tests
@@ -118,7 +125,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions.
 
 ### Bring your own key
 
-Anyone using the app can press **Connect your own key** and run the agent on a live model from their own account: Google Gemini, Groq, Cerebras, OpenRouter or Mistral. The key is kept in that browser only. It is sent with each run to this app's server, which passes it to the provider for that one request and does not store or log it. Reading a photo of a notice is set up for Gemini only. A key set on the server with `GEMINI_API_KEY` still works and is used when a visitor has not connected their own.
+Anyone using the app can press **Connect your own key** and run the agent on a live model from their own account: Google Gemini, Groq, Cerebras, OpenRouter or Mistral. The key is kept in that browser only. It is sent with each run to this app's server, which passes it to the provider for that one request and does not store or log it. Reading a photo of a notice is set up for Gemini only. A visitor who connects nothing uses the server's own model.
 
 ## Honest limits
 
@@ -127,7 +134,7 @@ Anyone using the app can press **Connect your own key** and run the agent on a l
 - **All sample cases are fictional.** The officer verdicts in the saved runs were written for the demo, not taken from real decisions.
 - **The simulated agent does not understand language.** It matches wording against a fixed list of objection kinds and reads values from documents written in a few fixed formats. A real notice phrased differently will often come back "not recognised" and be handed to a person. Its officer checklist is written from the same list, so it passing a reply shows little; it is there so the app can be used end to end without a model.
 - **The default model names are untested for four providers.** Only Gemini has been sent real requests. If a default model name has changed, type the current one in the Model box.
-- **No live run has finished end to end yet.** On the deployed app, Gemini split the sample notice into the right three objections, then stopped answering during the first one; reading a photo timed out. The code around the model is tested with the model stubbed. If a live run fails, the page offers the saved run instead.
+- **Live runs depend on the model provider.** On the deployed app, Gemini's free tier split the sample notice into the right three objections and then ran out of quota, so no full live run has finished there yet. When that happens the app switches to the saved run and says so.
 - **Rules are a small, hand-checked set,** not the full law. Each is marked "official text" or "common practice", with its source. The practice rules are not official text.
 - **GST deadlines count Monday to Friday.** Public holidays are not modelled.
 - **The Hindi text has not been reviewed by a native speaker.**

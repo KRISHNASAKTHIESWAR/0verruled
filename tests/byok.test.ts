@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as readPOST } from "@/app/api/read/route";
 import { POST as runPOST } from "@/app/api/run/route";
 import { pickleCase } from "@/packs/fssai/cases/pickle";
-import { askJSON, credsFrom, PROVIDERS, readImage, scrub } from "@/providers/llm";
+import { askJSON, credsFrom, PROVIDERS, readImage, scrub, serverCreds, visionCreds } from "@/providers/llm";
 
 const KEY = "sk-visitor-key-1234567890";
 const req = (headers: Record<string, string>, body: unknown = {}, path = "run") => new Request(`http://x/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
@@ -31,7 +31,7 @@ describe("whose key is used", () => {
     expect(credsFrom(req({ "x-llm-provider": "groq", "x-llm-key": KEY, "x-llm-model": "a b?c" })).error).toMatch(/model/);
   });
   it("only ever calls the fixed provider addresses", () => {
-    for (const p of PROVIDERS) expect(p.baseUrl).toMatch(/^https:\/\/[a-z.]+\//);
+    for (const p of PROVIDERS.filter((x) => x.id !== "custom")) expect(p.baseUrl).toMatch(/^https:\/\/[a-z.-]+\//);
   });
 });
 
@@ -118,5 +118,90 @@ describe("a slow or failing model", () => {
     const j = await res.json();
     expect(j).toMatchObject({ connected: true, key: "yours", provider: "Groq", ok: true });
     expect(JSON.stringify(j)).not.toContain(KEY);
+  });
+});
+
+describe("the keyless model on Vercel", () => {
+  const TOKEN = "vercel-token-0000000000";
+  const onVercel = () => req({ "x-vercel-oidc-token": TOKEN });
+  it("uses open models with the token Vercel sends, then a Gemini key if there is one", () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("GEMINI_API_KEY", "server-key-000000");
+    const c = serverCreds(onVercel());
+    expect(c).toMatchObject({ provider: "vercel", key: TOKEN, model: "openai/gpt-oss-120b", next: { provider: "vercel", next: { provider: "gemini" } } });
+    expect(visionCreds(c)).toMatchObject({ provider: "gemini" });
+  });
+  it("ignores that header anywhere else, where a visitor could have made it up", () => {
+    vi.stubEnv("VERCEL", "");
+    expect(serverCreds(onVercel())).toBeNull();
+  });
+  it("cannot be picked from the own-key box", () => {
+    expect(credsFrom(req({ "x-llm-provider": "vercel", "x-llm-key": KEY })).error).toMatch(/provider/);
+  });
+  it("moves to the next model when one is refused, and hides every key in the chain", async () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const models: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+      models.push(JSON.parse(init.body as string).model);
+      return models.length === 1 ? new Response(`no ${TOKEN}`, { status: 403 }) : Response.json({ choices: [{ message: { content: '{"ok":true}' } }] });
+    }));
+    const c = serverCreds(onVercel())!;
+    expect(await askJSON(c, "s", "u")).toEqual({ ok: true });
+    expect(models).toEqual(["openai/gpt-oss-120b", "nvidia/nemotron-3.5-lightning-free"]);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(TOKEN);
+    expect(scrub(`${KEY} ${TOKEN}`, { provider: "groq", key: KEY, next: { provider: "vercel", key: TOKEN } })).toBe("[key] [key]");
+  });
+});
+
+describe("a provider added later through the environment", () => {
+  it("uses LLM_PROVIDER with its key ahead of everything else", () => {
+    vi.stubEnv("GEMINI_API_KEY", "server-key-000000");
+    vi.stubEnv("LLM_PROVIDER", " Groq ");
+    vi.stubEnv("LLM_API_KEY", KEY);
+    expect(serverCreds()).toMatchObject({ provider: "groq", key: KEY, next: { provider: "gemini" } });
+  });
+  it("calls any chat-completions address given in LLM_BASE_URL", async () => {
+    vi.stubEnv("LLM_BASE_URL", "http://localhost:11434/v1/");
+    vi.stubEnv("LLM_MODEL", "some-open-model");
+    const spy = vi.fn(async () => Response.json({ choices: [{ message: { content: "{}" } }] }));
+    vi.stubGlobal("fetch", spy);
+    await askJSON(serverCreds()!, "s", "u");
+    expect((spy.mock.calls[0] as unknown as [string])[0]).toBe("http://localhost:11434/v1/chat/completions");
+  });
+  it("ignores half-filled settings", () => {
+    vi.stubEnv("LLM_PROVIDER", "groq");
+    expect(serverCreds()).toBeNull();
+    vi.stubEnv("LLM_BASE_URL", "http://x/v1");
+    expect(serverCreds()).toBeNull();
+  });
+});
+
+describe("when the server's model fails", () => {
+  it("switches to the saved run, says so, then skips the model for a while; a visitor's own key is not switched", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "server-key-000000");
+    const spy = vi.fn(async () => new Response("quota", { status: 400 }));
+    vi.stubGlobal("fetch", spy);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const firstEvents = async (headers: Record<string, string>, n: number) => {
+      const res = await runPOST(req({ "x-forwarded-for": "9.9.9.7", ...headers }, { caseFile: pickleCase }));
+      const reader = res.body!.getReader();
+      let text = "";
+      while (text.split("\n").length <= n) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += new TextDecoder().decode(value);
+      }
+      return text.trim().split("\n").map((l) => JSON.parse(l));
+    };
+    const modes = (await firstEvents({}, 4)).filter((e) => e.type === "mode");
+    expect(modes[0].mode).toBe("live");
+    expect(modes[1]).toMatchObject({ mode: "replay", restart: true });
+    expect(modes[1].note).toMatch(/busy/);
+    const calls = spy.mock.calls.length;
+    expect((await firstEvents({}, 1))[0]).toMatchObject({ mode: "replay" });
+    expect(spy.mock.calls.length).toBe(calls);
+    const own = await firstEvents({ "x-llm-provider": "groq", "x-llm-key": KEY }, 3);
+    expect(own.at(-1).type).toBe("error");
   });
 });

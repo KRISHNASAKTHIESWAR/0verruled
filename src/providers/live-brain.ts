@@ -1,7 +1,7 @@
 import type { Brain } from "@/core/brain";
 import { toolHelp } from "@/core/pack";
 import type { AgentTurn, CaseFile, Objection, Verdict } from "@/core/types";
-import { askJSON as ask, serverCreds, type Creds } from "./llm";
+import { askJSON as ask, serverCreds, type Creds, type Limits } from "./llm";
 
 const caseBrief = (c: CaseFile) =>
   `APPLICATION FIELDS:\n${Object.entries(c.application)
@@ -9,8 +9,8 @@ const caseBrief = (c: CaseFile) =>
     .join("\n")}\n\nUPLOADED DOCUMENTS (read them with read_document):\n${c.documents.map((d) => `- ${d.id}: ${d.title}`).join("\n")}`;
 
 /** The agent and the officer, played by a live model. Prompts are built from the pack, so they work for any notice type. */
-export function liveBrainWith(creds: Creds): Brain {
-  const askJSON = <T>(system: string, user: string, temperature?: number) => ask<T>(creds, system, user, temperature);
+export function liveBrainWith(creds: Creds, limits?: Limits): Brain {
+  const askJSON = <T>(system: string, user: string, temperature?: number) => ask<T>(creds, system, user, temperature, limits);
   return {
   async parseNotice(pack, c) {
     const r = await askJSON<{ objections: Objection[] }>(

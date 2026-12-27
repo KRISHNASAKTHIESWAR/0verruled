@@ -2,7 +2,7 @@
 // Google's generateContent, and the chat-completions format most other providers share.
 // Addresses come from the fixed list below and never from a request, so a caller cannot point this at another host.
 
-export type ProviderId = "gemini" | "groq" | "cerebras" | "openrouter" | "mistral";
+export type ProviderId = "vercel" | "custom" | "gemini" | "groq" | "cerebras" | "openrouter" | "mistral";
 
 export type Provider = {
   id: ProviderId;
@@ -12,9 +12,14 @@ export type Provider = {
   defaultModel: string;
   vision: boolean; // can read a photo of a notice
   keyUrl: string; // where a person creates a key
+  serverOnly?: boolean; // needs no key, so it is never offered in the "your own key" box
 };
 
 export const PROVIDERS: Provider[] = [
+  // Vercel signs the deployed app in by itself and includes free monthly credit, so nobody has to manage a key.
+  { id: "vercel", name: "Vercel AI Gateway", kind: "chat", baseUrl: "https://ai-gateway.vercel.sh/v1", defaultModel: "openai/gpt-oss-120b", vision: false, keyUrl: "", serverOnly: true },
+  // Any service that speaks the same format, set by the person running the server with LLM_BASE_URL.
+  { id: "custom", name: "Custom model", kind: "chat", baseUrl: "", defaultModel: "", vision: false, keyUrl: "", serverOnly: true },
   { id: "gemini", name: "Google Gemini", kind: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta", defaultModel: "gemini-flash-latest", vision: true, keyUrl: "https://aistudio.google.com/apikey" },
   { id: "groq", name: "Groq", kind: "chat", baseUrl: "https://api.groq.com/openai/v1", defaultModel: "llama-3.3-70b-versatile", vision: false, keyUrl: "https://console.groq.com/keys" },
   { id: "cerebras", name: "Cerebras", kind: "chat", baseUrl: "https://api.cerebras.ai/v1", defaultModel: "llama-3.3-70b", vision: false, keyUrl: "https://cloud.cerebras.ai" },
@@ -22,14 +27,29 @@ export const PROVIDERS: Provider[] = [
   { id: "mistral", name: "Mistral", kind: "chat", baseUrl: "https://api.mistral.ai/v1", defaultModel: "mistral-small-latest", vision: false, keyUrl: "https://console.mistral.ai/api-keys" },
 ];
 
-export type Creds = { provider: ProviderId; key: string; model?: string };
+export type Creds = { provider: ProviderId; key: string; model?: string; baseUrl?: string; next?: Creds }; // baseUrl: only ever from the server's settings. next: tried when this one fails
 
 export const providerOf = (id: string) => PROVIDERS.find((p) => p.id === id);
 
-/** The key the person running the server set, if any. */
-export function serverCreds(): Creds | null {
-  const key = process.env.GEMINI_API_KEY;
-  return key ? { provider: "gemini", key, model: process.env.GEMINI_MODEL || undefined } : null;
+// Open-weight models on the gateway, in the order they are tried.
+const OPEN_MODELS = ["openai/gpt-oss-120b", "nvidia/nemotron-3.5-lightning-free"];
+
+/**
+ * What the server itself can use, best first: the provider named in LLM_* settings,
+ * then open models through Vercel's gateway, then a Gemini key.
+ * Null when there is nothing.
+ */
+export function serverCreds(request?: Request): Creds | null {
+  const chain: Creds[] = [];
+  const { LLM_API_KEY: key, LLM_MODEL: model, LLM_BASE_URL: url } = process.env;
+  const named = providerOf((process.env.LLM_PROVIDER || "").trim().toLowerCase());
+  if (url && model) chain.push({ provider: "custom", key: key || "none", model, baseUrl: url.trim().replace(/\/+$/, "") });
+  else if (key && named && !named.serverOnly) chain.push({ provider: named.id, key, model: model || undefined });
+  // Vercel puts a short-lived token on every request it hands to the app. Elsewhere that header could be forged, so it is ignored.
+  const token = (process.env.VERCEL && request?.headers.get("x-vercel-oidc-token")) || process.env.VERCEL_OIDC_TOKEN;
+  if (token) for (const model of process.env.OPEN_MODEL ? [process.env.OPEN_MODEL] : OPEN_MODELS) chain.push({ provider: "vercel", key: token, model });
+  if (process.env.GEMINI_API_KEY) chain.push({ provider: "gemini", key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined });
+  return chain.reduceRight<Creds | null>((next, c) => (next ? { ...c, next } : c), null);
 }
 
 const KEY_OK = /^[\x21-\x7e]{10,300}$/; // printable, no spaces
@@ -41,9 +61,9 @@ const MODEL_OK = /^[\w.\-:/]{1,100}$/;
  */
 export function credsFrom(request: Request): { creds: Creds | null; own: boolean; error?: string } {
   const key = request.headers.get("x-llm-key");
-  if (!key) return { creds: serverCreds(), own: false };
+  if (!key) return { creds: serverCreds(request), own: false };
   const provider = providerOf(request.headers.get("x-llm-provider") || "");
-  if (!provider) return { creds: null, own: true, error: "Unknown model provider." };
+  if (!provider || provider.serverOnly) return { creds: null, own: true, error: "Unknown model provider." };
   if (!KEY_OK.test(key)) return { creds: null, own: true, error: "That API key does not look right. Check it and paste it again." };
   const model = request.headers.get("x-llm-model") || undefined;
   if (model && !MODEL_OK.test(model)) return { creds: null, own: true, error: "That model name contains characters a model name cannot have." };
@@ -51,7 +71,10 @@ export function credsFrom(request: Request): { creds: Creds | null; own: boolean
 }
 
 /** Removes a key from any text before it is logged or shown. */
-export const scrub = (text: string, creds: Creds) => text.split(creds.key).join("[key]");
+export function scrub(text: string, creds: Creds): string {
+  const clean = text.split(creds.key).join("[key]");
+  return creds.next ? scrub(clean, creds.next) : clean;
+}
 
 type Call = { url: string; headers: Record<string, string>; body: Record<string, unknown>; pick: (j: unknown) => string };
 
@@ -76,7 +99,7 @@ function build(creds: Creds, a: Ask): Call {
   }
   const content = a.image ? [{ type: "text", text: a.user }, { type: "image_url", image_url: { url: `data:${a.image.mimeType};base64,${a.image.base64}` } }] : a.user;
   return {
-    url: `${p.baseUrl}/chat/completions`,
+    url: `${creds.baseUrl || p.baseUrl}/chat/completions`,
     headers: { authorization: `Bearer ${creds.key}` },
     body: {
       model,
@@ -91,7 +114,18 @@ function build(creds: Creds, a: Ask): Call {
 // One request with retries. `accept` turns the model's text into the result, or throws to ask for another attempt.
 export type Limits = { attempts?: number; timeoutMs?: number };
 
+// Tries each model in the chain in turn, so one that is busy or refused does not end the run.
 async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T, limits: Limits = {}): Promise<T> {
+  if (!creds.next) return generateWith(creds, ask, accept, limits);
+  try {
+    return await generateWith(creds, ask, accept, { attempts: 2, timeoutMs: 30_000, ...limits });
+  } catch (err) {
+    console.warn("[llm] trying the next model:", scrub(err instanceof Error ? err.message : String(err), creds));
+    return generate(creds.next, ask, accept, limits);
+  }
+}
+
+async function generateWith<T>(creds: Creds, ask: Ask, accept: (text: string) => T, limits: Limits): Promise<T> {
   const attempts = limits.attempts ?? 3;
   const timeoutMs = limits.timeoutMs ?? 60_000;
   const p = providerOf(creds.provider);
@@ -119,7 +153,10 @@ async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T, 
     }
     lastErr = `${p.name} HTTP ${res.status}: ${scrub((await res.text()).slice(0, 300), creds)}`;
     if (res.status !== 429 && res.status < 500) break; // bad key, bad model: no point retrying
-    if (attempt < attempts - 1) await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+    if (attempt < attempts - 1) {
+      const asked = Number(res.headers.get("retry-after")); // seconds, when the provider says how long
+      await new Promise((r) => setTimeout(r, asked > 0 ? Math.min(asked, 20) * 1000 : 3000 * (attempt + 1)));
+    }
   }
   throw new Error(lastErr);
 }
@@ -139,10 +176,17 @@ export function askJSON<T>(creds: Creds, system: string, user: string, temperatu
   );
 }
 
+/** The first model in the chain that can read a photo, on its own. */
+export function visionCreds(creds: Creds | null): Creds | null {
+  for (let c = creds; c; c = c.next ?? null) if (providerOf(c.provider)?.vision) return { ...c, next: undefined };
+  return null;
+}
+
 /** Reads the text off a photo. The image travels inline in the request and is not stored by this app. */
 export function readImage(creds: Creds, base64: string, mimeType: string, instruction: string, limits: Limits = { attempts: 2, timeoutMs: 25_000 }): Promise<string> {
-  if (!providerOf(creds.provider)?.vision) return Promise.reject(new Error("This provider is not set up to read photos here."));
-  return generate(creds, { user: instruction, image: { base64, mimeType }, json: false, temperature: 0 }, (text) => {
+  const able = visionCreds(creds);
+  if (!able) return Promise.reject(new Error("This provider is not set up to read photos here."));
+  return generate(able, { user: instruction, image: { base64, mimeType }, json: false, temperature: 0 }, (text) => {
     const clean = text.trim();
     if (!clean) throw new Error("The model returned no text for this image.");
     return clean;
@@ -154,6 +198,7 @@ export function explain(err: string): string {
   if (/did not answer within/.test(err)) return "The model took too long to answer. Free tiers are often slow or busy; try again in a minute.";
   if (/HTTP 429/.test(err)) return "The model's usage limit was reached. Wait a minute and try again, or connect a different key.";
   if (/HTTP (401|403)/.test(err) || /API key not valid|invalid api key/i.test(err)) return "The model provider refused the API key.";
+  if (/HTTP 402/.test(err)) return "The free model credit for this month is used up.";
   if (/HTTP 404/.test(err)) return "The model provider does not know that model name.";
   if (/HTTP 5\d\d/.test(err)) return "The model provider is having trouble right now. Try again in a minute.";
   if (/could not be reached/.test(err)) return "The model provider could not be reached.";

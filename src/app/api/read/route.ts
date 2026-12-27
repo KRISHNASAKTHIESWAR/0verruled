@@ -1,5 +1,5 @@
 import { readInstruction, readRequestSchema } from "@/core/intake";
-import { credsFrom, explain, providerOf, readImage, scrub } from "@/providers/llm";
+import { credsFrom, explain, readImage, scrub, visionCreds } from "@/providers/llm";
 
 export const maxDuration = 60;
 
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const { creds, error } = credsFrom(request);
   if (error) return bad(400, error);
   if (!creds) return bad(503, "Reading a photo needs the live model, and no API key is configured on the server. Paste the text instead.");
-  if (!providerOf(creds.provider)?.vision) return bad(400, "Photo reading is set up for Google Gemini only. Paste the text instead, or connect a Gemini key.");
+  if (!visionCreds(creds)) return bad(400, "Photo reading is set up for Google Gemini only. Paste the text instead, or connect a Gemini key.");
 
   try {
     const text = await readImage(creds, parsed.data.image, parsed.data.mimeType, readInstruction(parsed.data.kind));

@@ -38,11 +38,13 @@ const STEPS = [
 export default function Home() {
   const [cases, setCases] = useState<CaseFile[]>([]);
   const [serverLive, setServerLive] = useState(false);
+  const [serverPhoto, setServerPhoto] = useState(false);
+  const [busy, setBusy] = useState("");
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [ownKey, setOwnKey] = useState<OwnKey | null>(null);
   const hasLive = serverLive || !!ownKey;
   // With the visitor's own key, photos work only if that provider reads images.
-  const canPhoto = ownKey ? !!providers.find((x) => x.id === ownKey.provider)?.vision : serverLive;
+  const canPhoto = ownKey ? !!providers.find((x) => x.id === ownKey.provider)?.vision : serverPhoto;
   const keyRef = useRef(ownKey);
   keyRef.current = ownKey;
   const [hasSim, setHasSim] = useState(false);
@@ -70,6 +72,7 @@ export default function Home() {
       .then((j) => {
         setCases(j.cases);
         setServerLive(j.live);
+        setServerPhoto(!!j.photo);
         setProviders(j.providers || []);
         setOwnKey(loadKey());
         setHasSim(!!j.sim);
@@ -85,6 +88,14 @@ export default function Home() {
     switch (e.type) {
       case "mode":
         setMode(e.mode);
+        if (e.note) setBusy(e.note);
+        if (e.restart) {
+          setObjections([]);
+          setThreads({});
+          setStatus({});
+          setResolved([]);
+          setEscalations({});
+        }
         break;
       case "status":
         setNote(e.text);
@@ -162,6 +173,7 @@ export default function Home() {
     setResolved([]);
     setAnswers([]);
     setMode(null);
+    setBusy("");
     setError("");
     setEscalations({});
   };
@@ -321,6 +333,15 @@ export default function Home() {
                 {running ? note || "Starting…" : "Answer the officer"}
               </button>
               {!hasLive && <p className="mt-3 text-sm text-stone-500">No model is connected, so this plays a saved run through the real agent loop and tools. Connect your own key at the top to run it on a live model.</p>}
+              {hasLive && !isOwnCase(c) && (
+                <p className="mt-3 text-sm text-stone-500">
+                  This runs on a live model and can take a minute or two. For a quick look,{" "}
+                  <button onClick={() => start(true)} disabled={running} className="underline hover:text-stone-900 disabled:opacity-40">
+                    play the saved run
+                  </button>
+                  .
+                </p>
+              )}
               {hasSim && !isOwnCase(c) && (
                 <button onClick={() => start(false, true)} disabled={running} className="mt-2 text-sm text-stone-500 underline hover:text-stone-900 disabled:opacity-40">
                   Run with the simulated agent instead
@@ -347,6 +368,7 @@ export default function Home() {
                   Start over
                 </button>
               </div>
+              {busy && <p className="mb-4 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">{busy}</p>}
               {mode === "sim" && (
                 <p className="mb-4 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950">
                   <b>Simulated agent.</b> No model is connected, so a rule-based stand-in is answering. It recognises a fixed list of objection kinds by their wording, uses the same tools and checks, and hands anything else to a person. The officer here is a fixed checklist, not an AI.
