@@ -89,14 +89,26 @@ function build(creds: Creds, a: Ask): Call {
 }
 
 // One request with retries. `accept` turns the model's text into the result, or throws to ask for another attempt.
-async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T): Promise<T> {
+export type Limits = { attempts?: number; timeoutMs?: number };
+
+async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T, limits: Limits = {}): Promise<T> {
+  const attempts = limits.attempts ?? 3;
+  const timeoutMs = limits.timeoutMs ?? 60_000;
   const p = providerOf(creds.provider);
   if (!p) throw new Error("Unknown model provider.");
   const call = build(creds, ask);
   const payload = JSON.stringify(call.body);
   let lastErr = "";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(call.url, { method: "POST", headers: { "content-type": "application/json", ...call.headers }, body: payload });
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    let res: Response;
+    try {
+      // Without a time limit, one stuck request would hold the whole run until the host kills it.
+      res = await fetch(call.url, { method: "POST", headers: { "content-type": "application/json", ...call.headers }, body: payload, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+      const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+      lastErr = timedOut ? `${p.name} did not answer within ${Math.round(timeoutMs / 1000)} seconds` : `${p.name} could not be reached: ${scrub(err instanceof Error ? err.message : String(err), creds)}`;
+      continue;
+    }
     if (res.ok) {
       try {
         return accept(call.pick(await res.json()));
@@ -107,27 +119,44 @@ async function generate<T>(creds: Creds, ask: Ask, accept: (text: string) => T):
     }
     lastErr = `${p.name} HTTP ${res.status}: ${scrub((await res.text()).slice(0, 300), creds)}`;
     if (res.status !== 429 && res.status < 500) break; // bad key, bad model: no point retrying
-    await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
+    if (attempt < attempts - 1) await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
   }
   throw new Error(lastErr);
 }
 
-export function askJSON<T>(creds: Creds, system: string, user: string, temperature = 0.2): Promise<T> {
-  return generate(creds, { system, user, json: true, temperature }, (text) => {
-    try {
-      return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as T;
-    } catch {
-      throw new Error(`Model did not return JSON: ${text.slice(0, 200)}`);
-    }
-  });
+export function askJSON<T>(creds: Creds, system: string, user: string, temperature = 0.2, limits?: Limits): Promise<T> {
+  return generate(
+    creds,
+    { system, user, json: true, temperature },
+    (text) => {
+      try {
+        return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as T;
+      } catch {
+        throw new Error(`Model did not return JSON: ${text.slice(0, 200)}`);
+      }
+    },
+    limits,
+  );
 }
 
 /** Reads the text off a photo. The image travels inline in the request and is not stored by this app. */
-export function readImage(creds: Creds, base64: string, mimeType: string, instruction: string): Promise<string> {
+export function readImage(creds: Creds, base64: string, mimeType: string, instruction: string, limits: Limits = { attempts: 2, timeoutMs: 25_000 }): Promise<string> {
   if (!providerOf(creds.provider)?.vision) return Promise.reject(new Error("This provider is not set up to read photos here."));
   return generate(creds, { user: instruction, image: { base64, mimeType }, json: false, temperature: 0 }, (text) => {
     const clean = text.trim();
     if (!clean) throw new Error("The model returned no text for this image.");
     return clean;
-  });
+  }, limits);
+}
+
+/** A plain sentence for the page, from a provider error. The raw text stays in the server log. */
+export function explain(err: string): string {
+  if (/did not answer within/.test(err)) return "The model took too long to answer. Free tiers are often slow or busy; try again in a minute.";
+  if (/HTTP 429/.test(err)) return "The model's usage limit was reached. Wait a minute and try again, or connect a different key.";
+  if (/HTTP (401|403)/.test(err) || /API key not valid|invalid api key/i.test(err)) return "The model provider refused the API key.";
+  if (/HTTP 404/.test(err)) return "The model provider does not know that model name.";
+  if (/HTTP 5\d\d/.test(err)) return "The model provider is having trouble right now. Try again in a minute.";
+  if (/could not be reached/.test(err)) return "The model provider could not be reached.";
+  if (/did not return JSON/.test(err)) return "The model answered in a form the agent could not read.";
+  return "The model call failed.";
 }

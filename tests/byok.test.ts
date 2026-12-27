@@ -98,3 +98,25 @@ describe("the routes with a visitor's key", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 });
+
+describe("a slow or failing model", () => {
+  it("gives up on a stuck call instead of waiting for ever, and says so plainly", async () => {
+    const { explain } = await import("@/providers/llm");
+    vi.stubGlobal("fetch", vi.fn((_u: string, init: RequestInit) => new Promise((_res, rej) => init.signal!.addEventListener("abort", () => rej(init.signal!.reason)))));
+    const err = await askJSON({ provider: "gemini", key: KEY }, "s", "u", 0, { attempts: 1, timeoutMs: 30 }).catch((e: Error) => e.message);
+    expect(err).toMatch(/did not answer within/);
+    expect(explain(err as string)).toMatch(/too long/);
+    expect(explain("Groq HTTP 429: slow down")).toMatch(/limit/);
+    expect(explain("Mistral HTTP 401: nope")).toMatch(/refused/);
+    expect(explain("Google Gemini HTTP 503: overloaded")).toMatch(/trouble/);
+  });
+  it("health check reports no model, then times one small call", async () => {
+    const { GET } = await import("@/app/api/health/route");
+    expect(await (await GET(new Request("http://x/api/health?probe=1"))).json()).toMatchObject({ connected: false });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ choices: [{ message: { content: '{"ok":true}' } }] })));
+    const res = await GET(new Request("http://x/api/health?probe=1", { headers: { "x-llm-provider": "groq", "x-llm-key": KEY, "x-forwarded-for": "9.9.9.2" } }));
+    const j = await res.json();
+    expect(j).toMatchObject({ connected: true, key: "yours", provider: "Groq", ok: true });
+    expect(JSON.stringify(j)).not.toContain(KEY);
+  });
+});

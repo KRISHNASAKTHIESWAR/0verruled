@@ -62,7 +62,7 @@ flowchart LR
 | `src/providers` | The model connection, and the three "brains" the loop can use: the live model, a saved run, or the rule-based simulated agent. |
 | `src/evals` | The scorecard: checks, guard-rail attacks and the runner. |
 | `src/app`, `src/ui` | The page, the API routes and the components. |
-| `tests` | 167 tests. |
+| `tests` | 169 tests. |
 
 **Adding a new kind of notice** means adding a folder under `src/packs` with rules, cases and any special tools, and listing it in `src/packs/index.ts`. The GST pack was added this way without rewriting the loop.
 

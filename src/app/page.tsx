@@ -388,7 +388,7 @@ export default function Home() {
       </div>
 
       <footer className="mt-16 border-t border-stone-300 pt-4 text-xs text-stone-500">
-        Hackathon prototype. The officer is an AI agent, not a government officer, and sample cases are fictional. Rules marked “practice” are not official text. The owner reviews and submits the reply themselves. Inspired by CrossBeam.
+        Hackathon prototype. The officer is an AI agent, not a government officer, and sample cases are fictional. Rules marked “practice” are not official text. The owner reviews and submits the reply themselves.
       </footer>
     </main>
   );
